@@ -1,0 +1,9 @@
+/* dodatki do makiet: płynne przewijanie, menu mobilne, komunikat */
+html{scroll-behavior:smooth}
+section[id]{scroll-margin-top:24px}
+.mk-toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:#1C1917;color:#fff;font:600 15px/1.4 'Inter',system-ui,sans-serif;padding:14px 20px;border-radius:14px;box-shadow:0 20px 40px -16px rgba(0,0,0,.45);transition:opacity .2s,transform .2s;z-index:100;max-width:calc(100% - 32px);text-align:center}
+.mk-toast--on{opacity:1;transform:translate(-50%,0)}
+@media (max-width:960px){
+  header.gl-menu-open .gl-nav__links{display:flex!important;position:absolute;left:12px;right:12px;top:calc(100% + 8px);flex-direction:column;gap:2px;background:#fff;padding:10px;border-radius:18px;border:1px solid #ECE4DA;box-shadow:0 24px 48px -20px rgba(28,25,23,.35);z-index:60}
+  header.gl-menu-open .gl-nav__links a{padding:12px 14px;font-size:16px}
+}

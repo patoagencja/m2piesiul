@@ -1,0 +1,428 @@
+<?php
+// Piesiul · konkurs dla kin: konta kin (zgłoszenie z potwierdzeniem e-maila, logowanie miasto -> kino -> hasło,
+// reset hasła) i panel wyników. Wołane tylko z index.php. Dane w plikach JSON poza katalogiem publicznym.
+declare(strict_types=1);
+defined('BASE') || exit;
+
+const PREVIEW = false;                         // podgląd: konto testowe, przykładowe wyniki, link aktywacyjny na ekranie
+const SITE = 'https://m2films-konkurs.pl';      // stały adres w linkach z maili (nigdy z nagłówka Host)
+const MAIL_FROM = 'konkurs@m2films-konkurs.pl';
+const PROGI = ['A' => 54, 'B' => 143, 'C' => 246, 'D' => 389];
+const MIN_SEANSE = 4;
+const TOKEN_TTL = 3600;          // reset hasła
+const CONFIRM_TTL = 7 * 86400;   // potwierdzenie e-maila
+const MAX_BODY = 16384;
+const DEMO = ['miasto' => 'Demo', 'kino' => 'Kino Testowe', 'haslo' => 'piesiul-demo'];
+
+function app_base(): string { return BASE; }
+if (!function_exists('s')) { function s($v): string { return is_string($v) ? $v : ''; } }
+
+// ---------- storage: atomic JSON files outside the web root ----------
+function data_dir(): string {
+    static $dir = null;
+    if ($dir !== null) { return $dir; }
+    $outside = dirname(s($_SERVER['DOCUMENT_ROOT'] ?? '') ?: __DIR__ . '/../../../..') . '/dane-konkurs';
+    foreach ([$outside, __DIR__ . '/../.dane'] as $d) {
+        if (!is_dir($d)) { @mkdir($d, 0700, true); }
+        if (is_dir($d) && is_writable($d)) {
+            if (!is_file($d . '/.htaccess')) {
+                @file_put_contents($d . '/.htaccess', "<IfModule mod_authz_core.c>\n  Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n  Order allow,deny\n  Deny from all\n</IfModule>\n");
+            }
+            return $dir = $d;
+        }
+    }
+    throw new RuntimeException('Brak katalogu na dane');
+}
+function store_file(string $name): string { return data_dir() . '/' . $name . '.json'; }
+function decode_store(string $raw, string $name): array {
+    if (trim($raw) === '') { return []; }
+    $d = json_decode($raw, true);
+    if (!is_array($d)) { throw new RuntimeException("Uszkodzony plik $name"); } // never treat a broken file as empty
+    return $d;
+}
+function store_read(string $name): array {
+    $f = store_file($name);
+    return is_file($f) ? decode_store((string)file_get_contents($f), $name) : [];
+}
+/** read-modify-write under a lock; writes go to a temp file and are renamed, so a failed write never empties the store */
+function store_tx(string $name, callable $fn) {
+    $lock = fopen(store_file($name) . '.lock', 'c');
+    if (!$lock || !flock($lock, LOCK_EX)) { throw new RuntimeException('Brak blokady'); }
+    try {
+        $f = store_file($name);
+        $data = is_file($f) ? decode_store((string)file_get_contents($f), $name) : [];
+        $before = $data;
+        $out = $fn($data);
+        if ($data !== $before) {
+            $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR);
+            $tmp = $f . '.tmp.' . bin2hex(random_bytes(4));
+            if (file_put_contents($tmp, $json) !== strlen($json)) { @unlink($tmp); throw new RuntimeException('Zapis nieudany'); }
+            if ($name === 'konta' && is_file($f)) { @copy($f, data_dir() . '/konta-' . date('Y-m-d') . '.bak.json'); }
+            if (!rename($tmp, $f)) { @unlink($tmp); throw new RuntimeException('Zapis nieudany'); }
+        }
+        return $out;
+    } finally {
+        flock($lock, LOCK_UN); fclose($lock);
+    }
+}
+
+// ---------- names ----------
+/** Unicode NFKC, no control/invisible characters, single spaces */
+function clean_name(string $s): string {
+    if (class_exists('Normalizer')) { $s = (string)Normalizer::normalize($s, Normalizer::FORM_KC); }
+    $s = (string)preg_replace('/[\p{C}]+/u', '', $s);
+    $s = (string)preg_replace('/[\p{Z}\s]+/u', ' ', $s);
+    return trim($s);
+}
+function name_ok(string $s): bool { return (bool)preg_match('/^[\p{L}\p{N} .,\'"„”()&+\/-]{3,80}$/u', $s); }
+function cinema_key(string $city, string $name): string { return mb_strtolower(clean_name($city) . '|' . clean_name($name)); }
+
+// ---------- cinemas ----------
+function kina(): array {
+    static $k = null;
+    if ($k === null) { $k = json_decode((string)file_get_contents(__DIR__ . '/kina.json'), true) ?: []; }
+    return $k;
+}
+function cinema_group(string $city, string $name): ?string {
+    foreach (kina()[$city] ?? [] as $row) { if ($row[0] === $name) { return $row[1]; } }
+    return null;
+}
+/** true if a typed name is really a cinema from M2's list (in that city, or anywhere when the city is typed) */
+function on_list(string $city, string $name): bool {
+    $key = mb_strtolower(clean_name($name));
+    foreach (kina() as $c => $list) {
+        if (mb_strtolower(clean_name($c)) !== mb_strtolower(clean_name($city)) && isset(kina()[$city])) { continue; }
+        foreach ($list as $row) { if (mb_strtolower(clean_name($row[0])) === $key) { return true; } }
+    }
+    return false;
+}
+function city_on_list(string $city): ?string {
+    foreach (array_keys(kina()) as $c) { if (mb_strtolower(clean_name($c)) === mb_strtolower(clean_name($city))) { return $c; } }
+    return null;
+}
+
+// ---------- results (in production imported every Monday from M2's file) ----------
+function results(): array {
+    $r = store_read('wyniki');
+    if ($r || !PREVIEW) { return $r; }
+    $rows = [];
+    foreach (kina() as $city => $list) {
+        foreach ($list as $row) {
+            $h = crc32(cinema_key($city, $row[0]));
+            $rows[cinema_key($city, $row[0])] = ['pct' => round((($h % 1000) / 10) - 55, 1), 'seanse' => ($h >> 8) % 14];
+        }
+    }
+    $rows[cinema_key(DEMO['miasto'], DEMO['kino'])] = ['pct' => 34.8, 'seanse' => 9];
+    $r = ['aktualizacja' => '2027-02-15T10:00:00+01:00', 'tydzien' => 7, 'przykladowe' => true, 'wiersze' => $rows];
+    store_tx('wyniki', function (&$d) use ($r) { $d = $r; });
+    return $r;
+}
+function panel_for(array $acc): array {
+    $res = results();
+    $g = $acc['grupa'];
+    $prog = PROGI[$g];
+    $key = $acc['klucz'];
+    $mine = $res['wiersze'][$key] ?? null;
+    $group = [];
+    foreach (kina() as $city => $list) {   // ranking: cinemas over the threshold with enough screenings
+        foreach ($list as $row) {
+            if ($row[1] !== $g) { continue; }
+            $w = $res['wiersze'][cinema_key($city, $row[0])] ?? null;
+            if ($w && $w['pct'] >= 0 && $w['seanse'] >= MIN_SEANSE) { $group[cinema_key($city, $row[0])] = $w['pct']; }
+        }
+    }
+    $qualified = $mine && $mine['pct'] >= 0 && $mine['seanse'] >= MIN_SEANSE;
+    if ($qualified) { $group[$key] = $mine['pct']; }
+    arsort($group);
+    $leader = $group ? (float)reset($group) : null;
+    return [
+        'grupa' => $g, 'prog' => $prog, 'min_seanse' => MIN_SEANSE,
+        'dane' => $mine !== null && !empty($res['aktualizacja']),
+        'wynik' => $mine['pct'] ?? null, 'seanse' => $mine['seanse'] ?? 0,
+        'zakwalifikowane' => (bool)$qualified,
+        'pozycja' => $qualified ? array_search($key, array_keys($group), true) + 1 : null,
+        'w_rankingu' => count($group), 'lider' => $leader,
+        'do_lidera_widzow' => ($qualified && $leader !== null) ? max(0, (int)round($prog * ($leader - $mine['pct']) / 100)) : null,
+        'do_progu_widzow' => ($mine && $mine['pct'] < 0) ? (int)ceil($prog * (-$mine['pct']) / 100) : 0,
+        'brak_seansow' => $mine ? max(0, MIN_SEANSE - $mine['seanse']) : MIN_SEANSE,
+        'aktualizacja' => $res['aktualizacja'] ?? null,
+        'przykladowe' => !empty($res['przykladowe']),
+    ];
+}
+
+// ---------- session ----------
+function sess_start(bool $create): bool {
+    if (session_status() === PHP_SESSION_ACTIVE) { return true; }
+    if (!$create && empty($_COOKIE['piesiul_konto'])) { return false; }
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.gc_maxlifetime', (string)(8 * 3600));
+    session_name('piesiul_konto');
+    session_set_cookie_params(['lifetime' => 0, 'path' => app_base(), 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']);
+    session_start();
+    return true;
+}
+function login_session(array $acc): void {
+    sess_start(true); session_regenerate_id(true);
+    $_SESSION['konto'] = $acc['klucz']; $_SESSION['v'] = $acc['wersja'] ?? 1;
+}
+function current_account(): ?array {
+    if (!sess_start(false)) { return null; }
+    $k = $_SESSION['konto'] ?? null;
+    if (!is_string($k)) { return null; }
+    $acc = store_read('konta')[$k] ?? null;
+    // a password reset bumps the version and ends every older session
+    if (!$acc || empty($acc['aktywne']) || ($acc['wersja'] ?? 1) !== ($_SESSION['v'] ?? 0)) { return null; }
+    return $acc;
+}
+function public_account(array $a): array {
+    return ['miasto' => $a['miasto'], 'kino' => $a['kino'], 'grupa' => $a['grupa'], 'spoza_listy' => !empty($a['spoza_listy']), 'demo' => !empty($a['demo'])];
+}
+
+// ---------- throttling (failures only; IPv4 /32, IPv6 /64; plus per cinema) ----------
+function ip_id(): string {
+    $bin = @inet_pton(s($_SERVER['REMOTE_ADDR'] ?? '')) ?: '';
+    return strlen($bin) === 16 ? substr($bin, 0, 8) : $bin;
+}
+function limit_hit(string $id, int $max, int $window, bool $add): bool {
+    $id = hash('sha256', $id);
+    return store_tx('limity', function (&$d) use ($id, $max, $window, $add) {
+        $now = time();
+        foreach ($d as $k => $v) { if (!is_array($v) || ($v['od'] ?? 0) < $now - $window) { unset($d[$k]); } }
+        $e = $d[$id] ?? ['od' => $now, 'n' => 0];
+        if ($add) { $e['n']++; $d[$id] = $e; }
+        if (count($d) > 20000) { $d = array_slice($d, -20000, null, true); }
+        return $e['n'] >= $max;
+    });
+}
+
+// ---------- http helpers ----------
+function out(array $data, int $code = 200): void {
+    http_response_code($code);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode($data, JSON_UNESCAPED_UNICODE);
+    exit;
+}
+function fail(string $msg, int $code = 400, array $extra = []): void { out(['ok' => false, 'blad' => $msg] + $extra, $code); }
+function input(): array {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { fail('Zła metoda.', 405); }
+    // custom header: a cross-site form cannot send it without a CORS preflight, which we never allow
+    if (s($_SERVER['HTTP_X_PIESIUL'] ?? '') !== '1') { fail('Brak nagłówka.', 403); }
+    $raw = (string)file_get_contents('php://input', false, null, 0, MAX_BODY + 1);
+    if (strlen($raw) > MAX_BODY) { fail('Za duże zapytanie.', 413); }
+    $j = json_decode($raw, true);
+    return is_array($j) ? $j : [];
+}
+function str(array $in, string $k, int $max = 200): string { return trim(mb_substr(s($in[$k] ?? ''), 0, $max)); }
+function password_problem(string $p): ?string {
+    if (strpos($p, "\0") !== false) { return 'Hasło zawiera niedozwolony znak.'; }
+    if (mb_strlen($p) < 8) { return 'Hasło musi mieć co najmniej 8 znaków.'; }
+    if (strlen($p) > 72) { return 'Hasło może mieć najwyżej 72 znaki.'; }
+    if (in_array(mb_strtolower($p), ['12345678', '123456789', '1234567890', 'password', 'haslo123', 'qwertyui', 'qwerty123', 'piesiul1', 'kino1234', '11111111', '00000000'], true)) { return 'To hasło jest zbyt popularne. Wymyśl inne.'; }
+    return null;
+}
+function send_mail(string $to, string $subject, string $body): bool {
+    $headers = "From: Konkurs Piesiul <" . MAIL_FROM . ">\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit";
+    $ok = @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $body, $headers, '-f' . MAIL_FROM);
+    if (!$ok) { error_log('piesiul: mail() nie wysłał wiadomości'); }
+    return $ok;
+}
+function site_url(string $path = ''): string { return SITE . '/' . $path; }
+function new_token(): array { $t = bin2hex(random_bytes(24)); return [$t, hash('sha256', $t)]; }
+
+// demo account so the client can see the panel without registering (preview only, city outside M2's list)
+function seed_demo(): void {
+    if (!PREVIEW) { return; }
+    $key = cinema_key(DEMO['miasto'], DEMO['kino']);
+    if (isset(store_read('konta')[$key])) { return; }
+    store_tx('konta', function (&$d) use ($key) {
+        $d[$key] = ['klucz' => $key, 'miasto' => DEMO['miasto'], 'kino' => DEMO['kino'], 'grupa' => 'B', 'spoza_listy' => true, 'demo' => true,
+                    'email' => 'demo@patoagencja.com', 'haslo' => password_hash(DEMO['haslo'], PASSWORD_DEFAULT), 'aktywne' => true, 'wersja' => 1, 'utworzone' => date('c')];
+    });
+}
+
+// ---------- actions ----------
+function api(string $action): void {
+    try {
+        seed_demo();
+        api_action($action);
+    } catch (Throwable $e) {
+        error_log('piesiul api: ' . $e->getMessage());
+        fail('Chwilowy problem po naszej stronie. Spróbuj za kilka minut.', 503);
+    }
+}
+function api_action(string $action): void {
+    switch ($action) {
+        case 'me':
+            $a = current_account();
+            if (!$a) { out(['ok' => true, 'zalogowane' => false]); }
+            out(['ok' => true, 'zalogowane' => true, 'konto' => public_account($a), 'panel' => panel_for($a)]);
+
+        case 'rejestracja':
+            $in = input();
+            $cityIn = clean_name(str($in, 'miasto', 80)); $cityOwn = clean_name(str($in, 'miasto_wlasne', 80));
+            $name = str($in, 'kino', 120); $own = clean_name(str($in, 'kino_wlasne', 120));
+            $email = mb_strtolower(str($in, 'email', 190)); $pass = s($in['haslo'] ?? '');
+            $errors = [];
+            $cityOutside = $cityIn === '__inne';
+            if ($cityOutside) {
+                $city = $cityOwn;
+                if (!name_ok($city)) { $errors['miasto_wlasne'] = 'Wpisz nazwę miejscowości (litery, cyfry, spacje).'; }
+                elseif (city_on_list($city)) { $errors['miasto_wlasne'] = 'Ta miejscowość jest na liście. Wybierz ją z listy.'; }
+                $name = '__inne';
+            } else {
+                $city = $cityIn;
+                if (!isset(kina()[$city])) { $errors['miasto'] = 'Wybierz miasto z listy.'; }
+            }
+            $outside = $name === '__inne';
+            if ($outside) {
+                $name = $own; $group = 'A';
+                if (!name_ok($name)) { $errors['kino_wlasne'] = 'Wpisz nazwę kina (3 do 80 znaków: litery, cyfry, spacje i zwykła interpunkcja).'; }
+                elseif (on_list($city, $name)) { $errors['kino_wlasne'] = 'To kino jest na liście M2. Wybierz je z listy kin.'; }
+            } else {
+                $group = cinema_group($city, $name);
+                if ($group === null && empty($errors['miasto'])) { $errors['kino'] = 'Wybierz kino z listy.'; }
+            }
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { $errors['email'] = 'Sprawdź adres e-mail, np. kino@domena.pl.'; }
+            if ($pp = password_problem($pass)) { $errors['haslo'] = $pp; }
+            if (empty($in['regulamin'])) { $errors['regulamin'] = 'Zaakceptuj regulamin, żeby zgłosić kino.'; }
+            if ($errors) { fail('Popraw zaznaczone pola.', 422, ['pola' => $errors]); }
+            if (limit_hit('rej|' . ip_id(), 10, 3600, true)) { fail('Za dużo zgłoszeń z tej sieci. Spróbuj za godzinę.', 429); }
+            $key = cinema_key($city, $name);
+            [$tok, $tokHash] = new_token();
+            $acc = ['klucz' => $key, 'miasto' => $city, 'kino' => $name, 'grupa' => $group, 'spoza_listy' => $outside, 'miasto_spoza_listy' => $cityOutside,
+                    'email' => $email, 'haslo' => password_hash($pass, PASSWORD_DEFAULT), 'aktywne' => false, 'wersja' => 1,
+                    'potwierdzenie' => ['hash' => $tokHash, 'do' => time() + CONFIRM_TTL],
+                    'zgoda' => ['regulamin' => true, 'kiedy' => date('c'), 'wersja' => 'robocza-2026-11'], 'utworzone' => date('c')];
+            $res = store_tx('konta', function (&$d) use ($key, $acc) {
+                $old = $d[$key] ?? null;
+                // an unconfirmed claim older than the confirm window can be taken over; an active account cannot
+                if ($old && (!empty($old['aktywne']) || ($old['potwierdzenie']['do'] ?? 0) > time())) { return false; }
+                $d[$key] = $acc; return true;
+            });
+            if (!$res) { fail('To kino ma już konto albo czeka na potwierdzenie. Zaloguj się albo ustaw nowe hasło.', 409, ['pola' => ['kino' => 'To kino ma już konto.']]); }
+            $link = site_url('potwierdz?t=' . $tok);
+            send_mail($email, 'Potwierdź zgłoszenie kina do konkursu GRAJ Z M2 FILMS',
+                "Cześć!\n\nDostaliśmy zgłoszenie kina {$name} ({$city}) do konkursu GRAJ Z M2 FILMS, grupa {$group}.\n\nPotwierdź je, klikając link (ważny 7 dni):\n{$link}\n\nJeśli to nie Ty, zignoruj tę wiadomość.\n\nZespół M2 Films");
+            out(['ok' => true, 'potwierdz' => true, 'email' => $email] + (PREVIEW ? ['link_podglad' => app_base() . 'potwierdz?t=' . $tok] : []));
+
+        case 'logowanie':
+            $in = input();
+            $key = cinema_key(str($in, 'miasto', 80), str($in, 'kino', 120)); $pass = s($in['haslo'] ?? '');
+            if (limit_hit('log|' . ip_id(), 12, 900, false) || limit_hit('logk|' . $key, 10, 900, false)) { fail('Za dużo nieudanych prób. Spróbuj za 15 minut.', 429); }
+            $acc = store_read('konta')[$key] ?? null;
+            $hash = $acc['haslo'] ?? '$2y$10$wou3ua.pp8WZxGM.GG3uJO64J7dvbdyB2LmZtd9EITxNkeD3ipICa'; // same cost for missing accounts
+            $good = strpos($pass, "\0") === false && password_verify($pass, $hash) && $acc;
+            if (!$good) {
+                limit_hit('log|' . ip_id(), 12, 900, true); limit_hit('logk|' . $key, 10, 900, true);
+                fail('Nie pasuje kino albo hasło. Sprawdź i spróbuj jeszcze raz.', 401);
+            }
+            if (empty($acc['aktywne'])) { fail('Potwierdź najpierw zgłoszenie linkiem z maila. Nie dotarł? Sprawdź spam albo zgłoś kino jeszcze raz za 7 dni.', 403); }
+            login_session($acc);
+            out(['ok' => true, 'konto' => public_account($acc), 'panel' => panel_for($acc)]);
+
+        case 'wyloguj':
+            input();
+            if (sess_start(false)) { $_SESSION = []; session_destroy(); }
+            setcookie('piesiul_konto', '', ['expires' => time() - 3600, 'path' => app_base(), 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']);
+            out(['ok' => true]);
+
+        case 'spoza-listy':
+            // confirmed cities and cinemas outside M2's list, so they can pick themselves at login; never e-mails
+            $out = [];
+            foreach (store_read('konta') as $a) {
+                if (!empty($a['aktywne']) && (!empty($a['spoza_listy']) || !empty($a['miasto_spoza_listy']))) { $out[$a['miasto']][] = $a['kino']; }
+            }
+            out(['ok' => true, 'kina' => $out]);
+
+        case 'przypomnij':
+            $in = input();
+            $key = cinema_key(str($in, 'miasto', 80), str($in, 'kino', 120));
+            if (limit_hit('rst|' . ip_id(), 6, 3600, true)) { fail('Za dużo próśb o nowe hasło. Spróbuj za godzinę.', 429); }
+            [$tok, $tokHash] = new_token();
+            $acc = store_tx('konta', function (&$d) use ($key, $tokHash) {
+                if (empty($d[$key]['aktywne'])) { return null; }
+                $d[$key]['reset'] = ['hash' => $tokHash, 'do' => time() + TOKEN_TTL];
+                return $d[$key];
+            });
+            if ($acc) {
+                send_mail($acc['email'], 'Nowe hasło do konkursu GRAJ Z M2 FILMS',
+                    "Cześć!\n\nKtoś (pewnie Ty) poprosił o nowe hasło dla {$acc['kino']} ({$acc['miasto']}).\nUstaw je tutaj, link działa przez godzinę:\n" . site_url('nowe-haslo?t=' . $tok) . "\n\nJeśli to nie Ty, zignoruj tę wiadomość. Dotychczasowe hasło nadal działa.\n\nZespół M2 Films");
+            }
+            // same answer either way, so nobody can probe which cinemas have accounts or what e-mail they use
+            out(['ok' => true, 'info' => 'Jeśli to kino ma konto, wysłaliśmy link do ustawienia nowego hasła na adres podany przy zgłoszeniu.']);
+
+        default:
+            fail('Nie ma takiej akcji.', 404);
+    }
+}
+
+// ---------- pages opened from e-mail links ----------
+function page_start(string $title): void {
+    header('Content-Type: text/html; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo '<!DOCTYPE html><html lang="pl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>' . htmlspecialchars($title) . ' · Piesiul</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:#F5F5F4;color:#1C1917;font:16px/1.5 system-ui,-apple-system,sans-serif}form,.box{width:100%;max-width:420px;background:#fff;border-radius:20px;padding:28px;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 50px rgba(0,0,0,.08)}h1{margin:0;font-size:28px}label{font-weight:600}input{width:100%;min-height:52px;padding:0 14px;border:1.5px solid #D6D3D1;border-radius:12px;font:inherit;font-size:16px}input:focus{outline:none;border-color:#F2661C;box-shadow:0 0 0 4px rgba(242,102,28,.18)}button,a.b{min-height:52px;border:0;border-radius:12px;background:#C2410C;color:#fff;font:700 16px system-ui;cursor:pointer;text-decoration:none;display:flex;align-items:center;justify-content:center}.err{color:#B42318;font-weight:600;margin:0}p{margin:0;color:#57534E}</style></head><body>';
+}
+function token_key(string $field, string $token): ?string {
+    if (!preg_match('/^[a-f0-9]{48}$/', $token)) { return null; }
+    $h = hash('sha256', $token);
+    foreach (store_read('konta') as $k => $a) {
+        if (!empty($a[$field]['hash']) && hash_equals($a[$field]['hash'], $h) && ($a[$field]['do'] ?? 0) > time()) { return $k; }
+    }
+    return null;
+}
+function confirm_page(): void {
+    try {
+        $token = s($_GET['t'] ?? '');
+        $key = token_key('potwierdzenie', $token);
+        $acc = $key ? store_tx('konta', function (&$d) use ($key, $token) {
+            $a = $d[$key] ?? null;
+            if (!$a || empty($a['potwierdzenie']) || !hash_equals($a['potwierdzenie']['hash'], hash('sha256', $token))) { return null; }
+            $d[$key]['aktywne'] = true; unset($d[$key]['potwierdzenie']);
+            return $d[$key];
+        }) : null;
+    } catch (Throwable $e) { error_log('piesiul confirm: ' . $e->getMessage()); $acc = null; }
+    page_start('Potwierdzenie');
+    if ($acc) {
+        login_session($acc);
+        echo '<div class="box"><h1>Kino zgłoszone!</h1><p>' . htmlspecialchars($acc['kino'] . ' (' . $acc['miasto'] . ') bierze udział w konkursie, grupa ' . $acc['grupa'] . '.') . (!empty($acc['spoza_listy']) || !empty($acc['miasto_spoza_listy']) ? ' Kino spoza listy M2 sprawdzimy jeszcze ręcznie.' : '') . '</p><a class="b" href="' . htmlspecialchars(app_base()) . '">Przejdź do panelu kina</a></div>';
+    } else {
+        echo '<div class="box"><h1>Link nie działa</h1><p>Link wygasł albo był już użyty. Jeśli kino jest już potwierdzone, po prostu się zaloguj.</p><a class="b" href="' . htmlspecialchars(app_base()) . '">Wróć na stronę</a></div>';
+    }
+    echo '</body></html>';
+    exit;
+}
+function reset_page(): void {
+    $token = s($_GET['t'] ?? '') ?: s($_POST['t'] ?? '');
+    $err = ''; $ok = false;
+    try {
+        $key = token_key('reset', $token);
+        if ($key && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+            $p1 = s($_POST['haslo'] ?? ''); $p2 = s($_POST['haslo2'] ?? '');
+            if ($pp = password_problem($p1)) { $err = $pp; }
+            elseif ($p1 !== $p2) { $err = 'Hasła się różnią.'; }
+            else {
+                $ok = (bool)store_tx('konta', function (&$d) use ($key, $token, $p1) {
+                    $r = $d[$key]['reset'] ?? null;   // check again under the lock: one token, one use
+                    if (!$r || !hash_equals($r['hash'], hash('sha256', $token)) || $r['do'] <= time()) { return false; }
+                    $d[$key]['haslo'] = password_hash($p1, PASSWORD_DEFAULT);
+                    $d[$key]['wersja'] = ($d[$key]['wersja'] ?? 1) + 1;   // logs out every other session
+                    unset($d[$key]['reset']);
+                    return true;
+                });
+                if (!$ok) { $key = null; }
+            }
+        }
+    } catch (Throwable $e) { error_log('piesiul reset: ' . $e->getMessage()); $key = null; }
+    page_start('Nowe hasło');
+    $e = fn($s) => htmlspecialchars($s, ENT_QUOTES);
+    if ($ok) {
+        echo '<div class="box"><h1>Gotowe</h1><p>Nowe hasło jest ustawione. Zaloguj się: miasto, kino i nowe hasło.</p><a class="b" href="' . $e(app_base()) . '">Przejdź do logowania</a></div>';
+    } elseif (!$key) {
+        echo '<div class="box"><h1>Link nie działa</h1><p>Link wygasł albo był już użyty. Poproś o nowy w oknie logowania (Nie pamiętam hasła).</p><a class="b" href="' . $e(app_base()) . '">Wróć na stronę</a></div>';
+    } else {
+        echo '<form method="post"><h1>Ustaw nowe hasło</h1><input type="hidden" name="t" value="' . $e($token) . '"><label for="h1">Nowe hasło</label><input id="h1" name="haslo" type="password" minlength="8" maxlength="72" autocomplete="new-password" required autofocus aria-describedby="hh"><p id="hh">Co najmniej 8 znaków.</p><label for="h2">Powtórz hasło</label><input id="h2" name="haslo2" type="password" minlength="8" maxlength="72" autocomplete="new-password" required>' . ($err ? '<p class="err" role="alert">' . $e($err) . '</p>' : '') . '<button type="submit">Zapisz hasło</button></form>';
+    }
+    echo '</body></html>';
+    exit;
+}

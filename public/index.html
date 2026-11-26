@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graj „Piesiula” w swoim kinie · konkurs M2 Films dla kin</title>
+<meta name="description" content="Konkurs M2 Films dla kin: graj „Piesiula” w swoim kinie i wygraj ekspres Siemens EQ6 plus s400.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Graj „Piesiula” w swoim kinie · konkurs M2 Films dla kin">
+<meta property="og:description" content="Konkurs M2 Films dla kin: graj „Piesiula” w swoim kinie i wygraj ekspres Siemens EQ6 plus s400.">
+<meta property="og:image" content="https://m2films-konkurs.pl/assets/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://m2films-konkurs.pl/">
+<meta name="theme-color" content="#F2661C">
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<link rel="preload" href="/assets/fonts/bricolage-grotesque-latin-ext-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/inter-latin-ext-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/fonts.css">
+<link rel="stylesheet" href="/assets/clean.css">
+<link rel="stylesheet" href="/assets/makieta.css">
+<style>
+/* uwagi 23.11: pies w hero na telefonie, oś czasu z punktami, więcej oddechu w "Jak zwiększyć szanse" */
+.gl .e-peek{display:none}
+.e-tl{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:relative}
+.e-tl::before{content:"";position:absolute;left:0;right:0;top:9px;height:2px;background:#1C1917}
+.e-tl li{position:relative;padding:44px 24px 0 0;display:flex;flex-direction:column;gap:6px}
+.e-tl li::before{content:"";position:absolute;left:0;top:2px;width:16px;height:16px;border-radius:50%;background:#F5F5F4;border:3px solid #1C1917;box-sizing:border-box}
+.e-tl li.is-key::before{background:#F2661C;border-color:#F2661C;box-shadow:0 0 0 6px rgba(242,102,28,.18)}
+.e-tl li.is-repeat::before{border-style:dashed}
+.e-tl .d{font-size:28px}
+.e-tl .t{color:#57534E}
+.e-tips{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:1fr;gap:0;border-top:2px solid #1C1917;counter-reset:tip}
+.e-tips li{counter-increment:tip;display:grid;grid-template-columns:56px 1fr;align-content:start;gap:4px 16px;padding:28px 0;border-bottom:1px solid #E7E5E4}
+.e-tips li::before{content:counter(tip,decimal-leading-zero);grid-row:span 2;font-family:var(--gl-display);font-weight:800;font-size:28px;line-height:1;color:#F2661C}
+.e-tips strong{font-size:19px;line-height:1.3}
+.e-tips p{color:#57534E;font-size:16px;margin:0}
+.e-szanse-side{flex:1 1 320px;display:flex;flex-direction:column;gap:20px;align-self:flex-start;position:sticky;top:96px}
+@container (max-width:960px){.e-tl{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:40px}.e-tl::before{display:none}.e-tl li{border-top:2px solid #1C1917}.e-tl li::before{top:-9px}}
+@container (max-width:640px){
+  .e-ctas{position:relative;padding-top:100px}
+  .gl .e-peek{display:block;position:absolute;right:6px;top:0;width:150px;height:auto;z-index:2;pointer-events:none}
+  .e-tl{grid-template-columns:1fr;row-gap:0;padding-left:30px}
+  .e-tl::before{display:none}
+  .e-tl li:not(:last-child)::after{content:"";position:absolute;left:-23px;top:24px;bottom:-8px;width:2px;background:#1C1917}
+  .e-tl li{border-top:0;padding:0 0 36px 0}
+  .e-tl li:last-child{padding-bottom:0}
+  .e-tl li::before{left:-30px;top:8px}
+  .e-tips{grid-template-columns:1fr}
+  .e-tips li{grid-template-columns:40px 1fr;padding:26px 0}
+  .e-szanse-side{position:static}
+  .e-szanse-side img{width:min(78%,280px)!important;align-self:center;margin-top:4px!important}
+  .e-szanse-side .gl-btn{display:none}
+  .e-szanse-cta{display:flex!important}
+}
+.e-szanse-cta{display:none}
+</style>
+<style>
+/* wersja do akceptacji 24.11: stany zalogowany / niezalogowany, rolka miast, logowanie */
+.gl:not(.is-in) [data-in]{display:none!important}
+.gl.is-in [data-out]{display:none!important}
+.f-ribbon{overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+.f-ribbon__in{display:flex;width:max-content;animation:f-rib 240s linear infinite}
+.f-ribbon__in span{white-space:nowrap;font-family:var(--gl-display);font-weight:800;font-size:clamp(26px,3cqi,40px);letter-spacing:-.02em;color:#1C1917;display:flex;align-items:center}
+.f-ribbon__in span::after{content:"";width:10px;height:10px;border-radius:50%;background:#F2661C;margin:0 28px;flex:none}
+.f-ribbon:hover .f-ribbon__in{animation-play-state:paused}
+@keyframes f-rib{to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.f-ribbon__in{animation:none}}
+.f-panel{background:#F5F5F4!important}
+.f-dlg{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
+.f-dlg[hidden],.f-form[hidden],.f-own[hidden],.f-own-city[hidden],.f-cin[hidden],.f-demo[hidden]{display:none!important}
+.f-dlg__bg{position:absolute;inset:0;background:rgba(28,25,23,.55)}
+.f-dlg__box{position:relative;width:100%;max-width:460px;max-height:calc(100% - 32px);overflow:auto;overscroll-behavior:contain;background:#fff;border-radius:20px;padding:28px;box-shadow:0 30px 80px rgba(0,0,0,.3);animation:gl-pop .3s cubic-bezier(.2,.9,.3,1.2) both}
+.f-dlg__x{position:absolute;right:10px;top:8px;width:44px;height:44px;border:0;background:transparent;font-size:30px;line-height:1;cursor:pointer;color:#57534E;border-radius:50%}
+.f-dlg__x:focus-visible,.f-reveal:focus-visible{outline:2px solid #F2661C;outline-offset:2px}
+.f-form{display:flex;flex-direction:column;gap:14px}
+.f-dog{width:140px;align-self:center;margin:-8px 0 -8px}
+.f-h{font-size:30px;line-height:1.05}
+.f-err{color:#C2321F;font-size:14px;font-weight:600;margin:0}
+.f-err:empty,.f-ok:empty{display:none}
+.f-err--form{background:#FDECEA;border-radius:10px;padding:10px 12px}
+.f-ok{background:#E6F4EF;color:#0E5C55;border-radius:10px;padding:10px 12px;font-weight:600;margin:0}
+.f-pass{position:relative}.f-pass .gl-input{padding-right:84px}
+.f-reveal{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-height:40px;padding:0 12px;border:0;background:transparent;color:#C94E0E;font:700 14px var(--gl-body);cursor:pointer;border-radius:8px}
+.f-check{display:flex;gap:12px;align-items:flex-start;font-size:15px}
+.f-check input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:#F2661C}
+.f-links{display:flex;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;font-size:15px}
+.f-demo{font-size:13px;color:#57534E;background:#F5F5F4;border-radius:10px;padding:10px 12px;margin:0;text-align:center}
+.f-busy{opacity:.6;pointer-events:none}
+.f-lock,.f-lock body{overflow:hidden}
+.f-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.f-tile{background:#F5F5F4;border-radius:14px;padding:16px;min-width:0}
+.f-tile--hot{background:#FFE9DC}
+.f-tl{font-size:13px;font-weight:600;color:#57534E}.f-tile--hot .f-tl{color:#C94E0E}
+.f-tv{font-size:clamp(22px,2.6cqi,32px);line-height:1.15}.f-tv--word{font-size:clamp(19px,2.2cqi,28px)}.f-badge-warn{background:#FFF1DC;color:#7A3E00}
+.f-ribbon.is-paused .f-ribbon__in{animation-play-state:paused}
+.f-pause{margin-top:4px;min-height:44px;padding:0 4px;border:0;background:none;color:#57534E;font:600 14px var(--gl-body);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.f-menu-only{display:none}
+.gl .f-logo{display:block;height:30px;width:auto;flex:none}
+.gl header a[data-top]>span{flex:none}
+.gl header a[data-top]>span img{max-width:none}
+@container (max-width:640px){.gl .f-logo{height:24px}.gl header a[data-top]{gap:10px!important}.gl header a[data-top]>span img{height:19px!important}}
+@container (max-width:359px){.gl header a[data-top]>span{display:none}}
+.f-m-only{display:none!important}
+@container (max-width:640px){.f-hero-art{display:none!important}.f-m-only{display:inline-flex!important}}
+.f-deco::before{content:attr(data-n)}
+@container (max-width:960px){.gl-menu-open .f-menu-only{display:block}}
+.gl .f-dlg .f-dog{display:block}
+footer a{display:inline-block;padding:11px 2px}
+.gl [tabindex="-1"]:focus{outline:none}
+.f-ts{font-size:13px;color:#57534E}
+@container (max-width:640px){.f-tiles{grid-template-columns:1fr 1fr}.f-tiles .f-tile:first-child{grid-column:1 / -1}.f-dlg{align-items:flex-start;padding:12px}.f-dlg__box{padding:20px;max-height:calc(100dvh - 24px)}.gl .f-dlg .f-dog{display:none}.f-h{font-size:26px;padding-right:36px}#e-panel .f-panel-wrap{padding:22px 18px!important;border-radius:20px!important;gap:24px!important}#f-panel-card{padding:18px!important}#e-moje{padding-bottom:40px!important}}
+#e-moje #sprawdz .gl-btn--dark{display:none}
+/* audyt: kontrast (duży tekst na pomarańczu, linki na szarym) */
+.gl-btn--lg{font-size:19px;font-weight:700}
+#e-moje .gl-link{color:#C2410C}
+.gl-kicker{color:#C2410C}
+.f-tile--hot .f-tl{color:#9A3A06!important}
+#f-panel-card .gl-badge--ok{color:#0A524C}
+</style>
+</head>
+<body style="margin:0">
+
+
+<div class="gl" data-api="/api/" style="font-family: 'Inter', system-ui, sans-serif; color: #1C1917; background: #FFFFFF">
+
+<header style="border-bottom: 1px solid #E7E5E4">
+  <div class="gl-wrap" style="display: flex; align-items: center; gap: 28px; min-height: 72px; max-width: 1320px">
+    <a href="#" data-top aria-label="Piesiul, Graj z M2 Films: na górę strony" style="text-decoration: none; display: flex; align-items: center; gap: 14px"><img class="f-logo" src="/assets/img/logo-piesiul.webp" alt="Piesiul" width="117" height="30"><span style="align-self:center"><img src="/assets/img/m2-logo.png" alt="M2 Films" width="52" height="23" style="height:23px;width:auto;display:block"></span></a>
+    <nav class="gl-nav__links" id="f-nav" aria-label="Główna" style="justify-content: center">
+      <a data-out href="#e-nagroda">Nagroda</a><a data-out href="#e-grupy">Grupy</a><a data-out href="#e-zasady">Zasady</a><a data-out href="#e-faq">FAQ</a>
+      <a data-out class="f-menu-only" href="#" data-login>Zaloguj się</a>
+      <a data-in href="#e-moje">Moje kino</a><a data-in href="#e-panel">Panel</a><a data-in href="#e-szanse">Szanse</a><a data-in href="#e-faq">FAQ</a>
+    </nav>
+    <div style="display: flex; gap: 18px; margin-left: auto; align-items: center">
+      <a data-out class="gl-hide-m" href="#" data-login style="font-weight: 600; font-size: 15px; color: #1C1917">Zaloguj się</a>
+      <a data-out class="gl-btn gl-btn--sm gl-btn--dark" href="#" data-register>Zgłoś kino</a>
+      <span data-in class="gl-hide-m" style="font-size: 14px; color: #57534E; text-align: right; line-height: 1.25"><strong class="js-cinema" style="color: #1C1917">Kino</strong><br><span class="js-city-group">miasto</span></span>
+      <a data-in class="gl-btn gl-btn--sm gl-btn--ghost" href="#" data-logout>Wyloguj</a>
+      <button class="gl-nav__menu" type="button" aria-label="Otwórz menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;flex:none" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<section data-out id="top" aria-labelledby="e-hero" style="display: flex; flex-wrap: wrap; border-bottom: 1px solid #E7E5E4">
+  <div class="gl-pad-m" style="flex: 1.15 1 560px; min-width: 0; padding: clamp(40px, 6cqi, 96px) clamp(20px, 5cqi, 80px) clamp(40px, 6cqi, 96px) max(48px, calc((100cqi - 1320px) / 2 + 48px)); display: flex; flex-direction: column; gap: 28px; justify-content: center">
+    <span style="font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #78716C">Graj z&nbsp;M2 Films · edycja 01</span>
+    <span class="gl-badge f-m-only" style="align-self: flex-start; background: #FFE9DC; color: #7A2E05; margin-top: -12px">W&nbsp;kinach od 8 stycznia</span>
+    <h1 id="e-hero" tabindex="-1" class="gl-d" style="font-size: clamp(48px, 6.4cqi, 96px); line-height: .95; letter-spacing: -.035em">Graj „Piesiula”!<br><span style="color: #F2661C; display: block; font-size: .62em; line-height: 1.02; margin-top: .18em">Rozkręć frekwencję i&nbsp;zgarnij ekspres do kawy!</span></h1>
+    <p style="font-size: clamp(18px, 1.5cqi, 21px); max-width: 520px; color: #44403C">Kiniarko, kiniarzu, czas rozkręcić frekwencję i&nbsp;zaparzyć coś dobrego! Konkurs dla kin studyjnych, sieciowych i&nbsp;niezależnych w&nbsp;całej Polsce.</p>
+    <div class="gl-stack-m e-ctas" style="display: flex; flex-wrap: wrap; gap: 12px">
+      <img class="e-peek" src="/assets/img/dog-peek.webp" alt="" width="150" height="99">
+      <a class="gl-btn gl-btn--lg" href="#" data-register>Zgłoś kino <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;flex:none" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+      <a class="gl-btn gl-btn--lg gl-btn--ghost" href="#" data-login>Zaloguj się</a>
+    </div>
+  </div>
+  <div class="f-hero-art" style="flex: 1 1 440px; min-width: 0; min-height: clamp(420px, 44cqi, 640px); background: #F2661C; position: relative; display: flex; align-items: flex-end; justify-content: center; overflow: hidden">
+    <span class="gl-d f-deco" data-n="01" aria-hidden="true" style="position: absolute; left: 6%; top: 4%; font-size: clamp(120px, 17cqi, 240px); color: rgba(255,255,255,.14); line-height: .8; letter-spacing: -.05em"></span>
+    <span class="gl-badge" style="position: absolute; right: 28px; top: 28px; background: #fff; padding: 8px 14px; font-size: 14px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;flex:none" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"></path></svg>W&nbsp;kinach od 8 stycznia</span>
+    <img class="gl-dog" src="/assets/img/dog-bow.webp" fetchpriority="high" alt="Piesiul" style="position: relative; width: clamp(340px, 44cqi, 640px); margin-left: -6%; margin-bottom: -1%">
+  </div>
+</section>
+
+<section data-out id="e-nagroda" class="gl-section" aria-labelledby="e-nag-h">
+  <div class="gl-wrap" style="max-width: 1320px; display: flex; flex-wrap: wrap; gap: 48px 80px; align-items: center">
+    <div style="flex: 1 1 420px; position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 0; min-height: 420px; background: #F5F5F4; border-radius: 4px; padding: 40px">
+      <img loading="lazy" decoding="async" src="/assets/img/ekspres-siemens.webp" alt="Ekspres Siemens EQ6 plus s400" style="width: clamp(180px, 19cqi, 240px)">
+      <img class="gl-dog" loading="lazy" decoding="async" src="/assets/img/dog-box.webp" alt="Piesiul" style="width: clamp(180px, 20cqi, 280px); margin-left: -34px">
+    </div>
+    <div style="flex: 1 1 420px; display: flex; flex-direction: column; gap: 18px">
+      <span style="font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #78716C">Nagroda</span>
+      <h2 id="e-nag-h" class="gl-h2" style="font-size: clamp(36px, 4.4cqi, 60px)">Ekspres do kawy dla całego zespołu</h2>
+      <p style="font-size: 19px; color: #44403C">Siemens EQ6 plus s400 i&nbsp;3 opakowania kawy dla kina z&nbsp;największym wzrostem w&nbsp;każdej grupie.</p>
+      <dl style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 2px solid #1C1917; margin-top: 8px">
+        <div style="padding: 16px 16px 16px 0; border-bottom: 1px solid #E7E5E4"><dt style="font-size: 14px; color: #78716C">Rodzaje kawy</dt><dd class="gl-d" style="margin: 4px 0 0; font-size: 24px">11</dd></div>
+        <div style="padding: 16px 0 16px 16px; border-bottom: 1px solid #E7E5E4"><dt style="font-size: 14px; color: #78716C">Ciśnienie</dt><dd class="gl-d" style="margin: 4px 0 0; font-size: 24px">15 bar</dd></div>
+        <div style="padding: 16px 16px 16px 0; border-bottom: 1px solid #E7E5E4"><dt style="font-size: 14px; color: #78716C">Młynek</dt><dd class="gl-d" style="margin: 4px 0 0; font-size: 24px">ceramiczny</dd></div>
+        <div style="padding: 16px 0 16px 16px; border-bottom: 1px solid #E7E5E4"><dt style="font-size: 14px; color: #78716C">Jednym dotknięciem</dt><dd class="gl-d" style="margin: 4px 0 0; font-size: 24px">2 kawy</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section data-out aria-label="Zaproszone kina" style="border-top: 1px solid #E7E5E4; border-bottom: 1px solid #E7E5E4; background: #FFFFFF; padding: 28px 0 32px; display: flex; flex-direction: column; gap: 18px">
+  <p class="gl-wrap" style="max-width: 1320px; font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #57534E">Do konkursu zapraszamy <span style="color: #C94E0E">386 kin</span> z <span style="color: #C94E0E">336 miejscowości</span></p>
+  <div class="f-ribbon" aria-hidden="true"><div class="f-ribbon__in"><span>Aleksandrów Kujawski</span><span>Biała Podlaska</span><span>Bielsk Podlaski</span><span>Bogatynia</span><span>Brzeszcze</span><span>Bytom</span><span>Chojnice</span><span>Czarnków</span><span>Darłowo</span><span>Działdowo</span><span>Gdynia</span><span>Gorlice</span><span>Grodzisk Maz.</span><span>Hrubieszów</span><span>Jarocin</span><span>Jędrzejów</span><span>Kętrzyn</span><span>Koluszki</span><span>Koszalin</span><span>Krapkowice</span><span>Krynica Zdrój</span><span>Lębork</span><span>Lubaczów</span><span>Lubliniec</span><span>Łódź</span><span>Międzychód</span><span>Mińsk Mazowiecki</span><span>Mszana Dolna</span><span>Nowa Dęba</span><span>Nowy Targ</span><span>Oława</span><span>Ostrowiec Św.</span><span>Pacanów</span><span>Płock</span><span>Poniatowa</span><span>Przasnysz</span><span>Puławy</span><span>Radom</span><span>Ruda Śląska</span><span>Rzepin</span><span>Siedlce</span><span>Sławków</span><span>Sokołów Podlaski</span><span>Stara Błotnica</span><span>Strzyżów</span><span>Szczecinek</span><span>Środa Wlkp</span><span>Tarnów</span><span>Tuchola</span><span>Ustrzyki Dolne</span><span>Wąsosz</span><span>Wieruszów</span><span>Wolbrom</span><span>Wysokie Mazowieckie</span><span>Zamość</span><span>Zwoleń</span><span>Aleksandrów Kujawski</span><span>Biała Podlaska</span><span>Bielsk Podlaski</span><span>Bogatynia</span><span>Brzeszcze</span><span>Bytom</span><span>Chojnice</span><span>Czarnków</span><span>Darłowo</span><span>Działdowo</span><span>Gdynia</span><span>Gorlice</span><span>Grodzisk Maz.</span><span>Hrubieszów</span><span>Jarocin</span><span>Jędrzejów</span><span>Kętrzyn</span><span>Koluszki</span><span>Koszalin</span><span>Krapkowice</span><span>Krynica Zdrój</span><span>Lębork</span><span>Lubaczów</span><span>Lubliniec</span><span>Łódź</span><span>Międzychód</span><span>Mińsk Mazowiecki</span><span>Mszana Dolna</span><span>Nowa Dęba</span><span>Nowy Targ</span><span>Oława</span><span>Ostrowiec Św.</span><span>Pacanów</span><span>Płock</span><span>Poniatowa</span><span>Przasnysz</span><span>Puławy</span><span>Radom</span><span>Ruda Śląska</span><span>Rzepin</span><span>Siedlce</span><span>Sławków</span><span>Sokołów Podlaski</span><span>Stara Błotnica</span><span>Strzyżów</span><span>Szczecinek</span><span>Środa Wlkp</span><span>Tarnów</span><span>Tuchola</span><span>Ustrzyki Dolne</span><span>Wąsosz</span><span>Wieruszów</span><span>Wolbrom</span><span>Wysokie Mazowieckie</span><span>Zamość</span><span>Zwoleń</span></div></div>
+</section>
+
+<section data-out id="e-grupy" class="gl-section" aria-labelledby="e-grupy-h" style="background: #F5F5F4">
+  <div class="gl-wrap" style="max-width: 1320px; display: flex; flex-direction: column; gap: 32px">
+    <div style="display: flex; flex-wrap: wrap; gap: 16px 80px; align-items: flex-end; justify-content: space-between">
+      <div style="display: flex; flex-direction: column; gap: 16px; max-width: 640px">
+        <span style="font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #57534E">Jak wygrać?</span>
+        <h2 id="e-grupy-h" class="gl-h2" style="font-size: clamp(36px, 4.4cqi, 60px)">4&nbsp;grupy, 4&nbsp;zwycięzców</h2>
+      </div>
+      <p style="color: #57534E; max-width: 520px">Kina przypisaliśmy do grup na podstawie frekwencji na naszych wcześniejszych filmach familijnych. W&nbsp;każdej grupie wyłonimy jednego zwycięzcę, dzięki czemu szansę na wygraną mają kina różnej wielkości.</p>
+    </div>
+    <img loading="lazy" decoding="async" src="/assets/img/dog-pack-c.webp" alt="Piesiul z paczką psów z filmu" style="mix-blend-mode: multiply; display: block; width: min(100%, 900px); margin: 0 auto -24px">
+  </div>
+</section>
+
+<section data-out id="e-zasady" class="gl-section" aria-labelledby="e-zasady-h">
+  <div class="gl-wrap" style="max-width: 1320px; display: flex; flex-wrap: wrap; gap: 40px 80px">
+    <div style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 16px">
+      <span style="font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #78716C">Zasady są proste</span>
+      <h2 id="e-zasady-h" class="gl-h2" style="font-size: clamp(36px, 4.4cqi, 60px)">Co musisz zrobić?</h2>
+      <p style="color: #57534E">To proste – im większa widownia, tym większa szansa na wygraną. A&nbsp;co najlepsze – nie musisz niczego wysyłać. Po prostu graj i&nbsp;daj się ponieść rywalizacji!</p>
+    </div>
+    <ol style="flex: 2 1 600px; list-style: none; padding: 0; border-top: 2px solid #1C1917">
+      <li style="display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 20px; padding: 28px 0; border-bottom: 1px solid #E7E5E4"><span class="gl-d" style="font-size: 40px; color: #F2661C">01</span><div><h3 class="gl-d" style="font-size: 26px">Umów się z&nbsp;nami na granie filmu</h3><p style="color: #57534E; margin-top: 6px">Wprowadź „Piesiula” do repertuaru swojego kina.</p></div></li>
+      <li style="display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 20px; padding: 28px 0; border-bottom: 1px solid #E7E5E4"><span class="gl-d" style="font-size: 40px; color: #F2661C">02</span><div><h3 class="gl-d" style="font-size: 26px">Zgłoś kino do konkursu</h3><p style="color: #57534E; margin-top: 6px">Wypełnij <a class="gl-link" href="#" data-register>formularz zgłoszeniowy</a> na naszej stronie.</p></div></li>
+      <li style="display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 20px; padding: 28px 0; border-bottom: 1px solid #E7E5E4"><span class="gl-d" style="font-size: 40px; color: #F2661C">03</span><div><h3 class="gl-d" style="font-size: 26px">Zachęcaj widzów</h3><p style="color: #57534E; margin-top: 6px">Informuj o&nbsp;seansach i&nbsp;korzystaj z&nbsp;przygotowanych przez nas materiałów. Im wcześniej zaczniesz, tym większe masz szanse na wygraną!</p></div></li>
+      <li style="display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 20px; padding: 28px 0; border-bottom: 1px solid #E7E5E4"><span class="gl-d" style="font-size: 40px; color: #F2661C">04</span><div><h3 class="gl-d" style="font-size: 26px">Zdobądź nagrodę!</h3><p style="color: #57534E; margin-top: 6px">Najlepsze kino w&nbsp;każdej z&nbsp;4 grup wygrywa ekspres do kawy dla zespołu i&nbsp;zapas ziaren.</p></div></li>
+    </ol>
+  </div>
+</section>
+
+<section data-in id="e-moje" class="gl-section" aria-labelledby="e-moje-h" style="background: #F5F5F4; padding-top: clamp(40px, 6cqi, 80px)">
+  <div class="gl-wrap" style="max-width: 1320px; display: flex; flex-direction: column; gap: 32px">
+    <div style="display: flex; flex-direction: column; gap: 14px">
+      <span style="font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #57534E">Graj z&nbsp;M2 Films · Twoje konto</span>
+      <h1 id="e-moje-h" tabindex="-1" class="gl-d" style="font-size: clamp(40px, 5.2cqi, 76px); line-height: .98; letter-spacing: -.03em">Cześć, <span class="js-cinema" style="color: #E35A12">kino</span>!</h1>
+      <p class="js-welcome" style="color: #57534E; font-size: 19px; max-width: 620px">Tu sprawdzisz swoją grupę, wyniki co poniedziałek i&nbsp;to, jak zwiększyć swoje szanse.</p>
+    </div>
+    <div id="sprawdz" class="gl-card" style="padding: clamp(22px, 3.4cqi, 40px); display: flex; flex-wrap: wrap; gap: 28px; align-items: stretch">
+  <div style="flex: 1.1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 16px; justify-content: center">
+    <span class="gl-kicker">Sprawdź moje kino</span>
+    <h2 class="gl-d" style="font-size: clamp(26px, 2.8cqi, 36px)">Twoja grupa i&nbsp;próg do pokonania</h2>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px">
+      <div class="gl-field"><label class="gl-label" for="c-city">Miasto</label>
+        <select id="c-city" class="gl-select"><option value="">Wybierz miasto</option><option value="Aleksandrów Kujawski">Aleksandrów Kujawski</option><option value="Aleksandrów Łódzki">Aleksandrów Łódzki</option><option value="Augustów">Augustów</option><option value="Barcin">Barcin</option><option value="Barlinek">Barlinek</option><option value="Bełchatów">Bełchatów</option><option value="Biała Podlaska">Biała Podlaska</option><option value="Białobrzegi">Białobrzegi</option><option value="Białogard">Białogard</option><option value="Białystok">Białystok</option><option value="Biecz">Biecz</option><option value="Bielawa">Bielawa</option><option value="Bielsk Podlaski">Bielsk Podlaski</option><option value="Bielsko-Biała">Bielsko-Biała</option><option value="Biłgoraj">Biłgoraj</option><option value="Biskupiec">Biskupiec</option><option value="Błonie">Błonie</option><option value="Bochnia">Bochnia</option><option value="Bogatynia">Bogatynia</option><option value="Bolesławiec">Bolesławiec</option><option value="Braniewo">Braniewo</option><option value="Brzeg">Brzeg</option><option value="Brzeg Dolny">Brzeg Dolny</option><option value="Brzesko">Brzesko</option><option value="Brzeszcze">Brzeszcze</option><option value="Brzozów">Brzozów</option><option value="Buk">Buk</option><option value="Busko-Zdrój">Busko-Zdrój</option><option value="Bydgoszcz">Bydgoszcz</option><option value="Bystra">Bystra</option><option value="Bytom">Bytom</option><option value="Bytów">Bytów</option><option value="Chełm">Chełm</option><option value="Chełmek">Chełmek</option><option value="Chełmno">Chełmno</option><option value="Chodzież">Chodzież</option><option value="Chojnice">Chojnice</option><option value="Chojnów">Chojnów</option><option value="Chrzanów">Chrzanów</option><option value="Ciechanów">Ciechanów</option><option value="Ciechocinek">Ciechocinek</option><option value="Cieszyn">Cieszyn</option><option value="Czarnków">Czarnków</option><option value="Czechowice Dziedzice">Czechowice Dziedzice</option><option value="Czeladź">Czeladź</option><option value="Czerwionka -Leszczyny">Czerwionka -Leszczyny</option><option value="Częstochowa">Częstochowa</option><option value="Człuchów">Człuchów</option><option value="Darłowo">Darłowo</option><option value="Dąbrowa Górnicza">Dąbrowa Górnicza</option><option value="Dąbrowa Tarnowska">Dąbrowa Tarnowska</option><option value="Dębica">Dębica</option><option value="Drawsko Pomorskie">Drawsko Pomorskie</option><option value="Drzewica">Drzewica</option><option value="Działdowo">Działdowo</option><option value="Dzierżoniów Śl.">Dzierżoniów Śl.</option><option value="Elbląg">Elbląg</option><option value="Ełk">Ełk</option><option value="Garwolin">Garwolin</option><option value="Gdańsk">Gdańsk</option><option value="Gdynia">Gdynia</option><option value="Giżycko">Giżycko</option><option value="Głowno">Głowno</option><option value="Gniewino">Gniewino</option><option value="Goleniów">Goleniów</option><option value="Gołdap">Gołdap</option><option value="Gorlice">Gorlice</option><option value="Gostynin">Gostynin</option><option value="Gostyń">Gostyń</option><option value="Góra">Góra</option><option value="Grajewo">Grajewo</option><option value="Grodków">Grodków</option><option value="Grodzisk Maz.">Grodzisk Maz.</option><option value="Grójec">Grójec</option><option value="Grybów">Grybów</option><option value="Gryfice">Gryfice</option><option value="Gryfino">Gryfino</option><option value="Halinów">Halinów</option><option value="Hrubieszów">Hrubieszów</option><option value="Iława">Iława</option><option value="Inowrocław">Inowrocław</option><option value="Ińsko">Ińsko</option><option value="Janów Lubelski">Janów Lubelski</option><option value="Janów Podlaski">Janów Podlaski</option><option value="Jarocin">Jarocin</option><option value="Jarosław">Jarosław</option><option value="Jasło">Jasło</option><option value="Jastarnia">Jastarnia</option><option value="Jastrzębie Zdrój">Jastrzębie Zdrój</option><option value="Jelenia Góra">Jelenia Góra</option><option value="Jędrzejów">Jędrzejów</option><option value="Kaczory">Kaczory</option><option value="Kartuzy">Kartuzy</option><option value="Katowice">Katowice</option><option value="Kędzierzyn Koźle">Kędzierzyn Koźle</option><option value="Kępno">Kępno</option><option value="Kętrzyn">Kętrzyn</option><option value="Kęty">Kęty</option><option value="Kielce">Kielce</option><option value="Kleczew">Kleczew</option><option value="Kluczbork">Kluczbork</option><option value="Knurów">Knurów</option><option value="Koluszki">Koluszki</option><option value="Koło">Koło</option><option value="Kołobrzeg">Kołobrzeg</option><option value="Konin">Konin</option><option value="Konstancin-Jeziorna">Konstancin-Jeziorna</option><option value="Końskie">Końskie</option><option value="Koszalin">Koszalin</option><option value="Kościan">Kościan</option><option value="Kościerzyna">Kościerzyna</option><option value="Kowale Oleckie">Kowale Oleckie</option><option value="Kozienice">Kozienice</option><option value="Kraków">Kraków</option><option value="Krapkowice">Krapkowice</option><option value="Krasnystaw">Krasnystaw</option><option value="Kraśnik">Kraśnik</option><option value="Krobia">Krobia</option><option value="Krosno">Krosno</option><option value="Krotoszyn">Krotoszyn</option><option value="Krynica Zdrój">Krynica Zdrój</option><option value="Krzywiń">Krzywiń</option><option value="Kutno">Kutno</option><option value="Kwidzyn">Kwidzyn</option><option value="Lesko">Lesko</option><option value="Leżajsk">Leżajsk</option><option value="Lębork">Lębork</option><option value="Libiąż">Libiąż</option><option value="Lidzbark Warmiński">Lidzbark Warmiński</option><option value="Limanowa">Limanowa</option><option value="Lipno">Lipno</option><option value="Lisia Góra">Lisia Góra</option><option value="Lubaczów">Lubaczów</option><option value="Lubań Śląski">Lubań Śląski</option><option value="Lubartów">Lubartów</option><option value="Lubawa">Lubawa</option><option value="Lubin">Lubin</option><option value="Lublin">Lublin</option><option value="Lubliniec">Lubliniec</option><option value="Łaziska Górne">Łaziska Górne</option><option value="Łęczyca">Łęczyca</option><option value="Łochów">Łochów</option><option value="Łomża">Łomża</option><option value="Łowicz">Łowicz</option><option value="Łódź">Łódź</option><option value="Łuków">Łuków</option><option value="Łukta">Łukta</option><option value="Maków Mazowiecki">Maków Mazowiecki</option><option value="Miechów">Miechów</option><option value="Mielec">Mielec</option><option value="Międzychód">Międzychód</option><option value="Międzyrzec Podlaski">Międzyrzec Podlaski</option><option value="Międzyrzecz">Międzyrzecz</option><option value="Międzyzdroje">Międzyzdroje</option><option value="Milejów">Milejów</option><option value="Milicz">Milicz</option><option value="Mińsk Mazowiecki">Mińsk Mazowiecki</option><option value="Mława">Mława</option><option value="Mogilno">Mogilno</option><option value="Morąg">Morąg</option><option value="Mrągowo">Mrągowo</option><option value="Mrozy">Mrozy</option><option value="Mszana Dolna">Mszana Dolna</option><option value="Mysłowice">Mysłowice</option><option value="Nałęczów">Nałęczów</option><option value="Nasielsk">Nasielsk</option><option value="Niepołomice">Niepołomice</option><option value="Nisko">Nisko</option><option value="Nowa Dęba">Nowa Dęba</option><option value="Nowa Sarzyna">Nowa Sarzyna</option><option value="Nowe Miasto Lubawskie">Nowe Miasto Lubawskie</option><option value="Nowogard">Nowogard</option><option value="Nowy Dwór Mazowiecki">Nowy Dwór Mazowiecki</option><option value="Nowy Sącz">Nowy Sącz</option><option value="Nowy Targ">Nowy Targ</option><option value="Nysa">Nysa</option><option value="Oborniki Śląskie">Oborniki Śląskie</option><option value="Olecko">Olecko</option><option value="Oleśnica">Oleśnica</option><option value="Olkusz">Olkusz</option><option value="Oława">Oława</option><option value="Opatów">Opatów</option><option value="Opoczno">Opoczno</option><option value="Opole">Opole</option><option value="Opole Lubelskie">Opole Lubelskie</option><option value="Ostrołęka">Ostrołęka</option><option value="Ostrowiec Św.">Ostrowiec Św.</option><option value="Ostrów Mazowiecka">Ostrów Mazowiecka</option><option value="Ostrzeszów">Ostrzeszów</option><option value="Oświęcim">Oświęcim</option><option value="Otwock">Otwock</option><option value="Pabianice">Pabianice</option><option value="Pacanów">Pacanów</option><option value="Parczew">Parczew</option><option value="Piastów">Piastów</option><option value="Piekary Śląskie">Piekary Śląskie</option><option value="Piekoszów">Piekoszów</option><option value="Pleszew">Pleszew</option><option value="Płock">Płock</option><option value="Płońsk">Płońsk</option><option value="Polkowice">Polkowice</option><option value="Połaniec">Połaniec</option><option value="Połczyn- Zdrój">Połczyn- Zdrój</option><option value="Pomiechówek">Pomiechówek</option><option value="Poniatowa">Poniatowa</option><option value="Poznań">Poznań</option><option value="Prudnik">Prudnik</option><option value="Prusice">Prusice</option><option value="Pruszcz Gdański">Pruszcz Gdański</option><option value="Pruszków">Pruszków</option><option value="Przasnysz">Przasnysz</option><option value="Przemyśl">Przemyśl</option><option value="Przeworsk">Przeworsk</option><option value="Przeźmierowo">Przeźmierowo</option><option value="Pszczew">Pszczew</option><option value="Pszczyna">Pszczyna</option><option value="Puławy">Puławy</option><option value="Pułtusk">Pułtusk</option><option value="Pyrzyce">Pyrzyce</option><option value="Rabka Zdrój">Rabka Zdrój</option><option value="Racibórz">Racibórz</option><option value="Radłów">Radłów</option><option value="Radom">Radom</option><option value="Radomsko">Radomsko</option><option value="Radwanice">Radwanice</option><option value="Radzionków">Radzionków</option><option value="Rawa Mazowiecka">Rawa Mazowiecka</option><option value="Rawicz">Rawicz</option><option value="Ruda Śląska">Ruda Śląska</option><option value="Rybnik-Boguszowice">Rybnik-Boguszowice</option><option value="Rydułtowy">Rydułtowy</option><option value="Ryki">Ryki</option><option value="Rymanów">Rymanów</option><option value="Rypin">Rypin</option><option value="Rzepin">Rzepin</option><option value="Rzeszów">Rzeszów</option><option value="Sandomierz">Sandomierz</option><option value="Sanok">Sanok</option><option value="Sędziszów Małopolski">Sędziszów Małopolski</option><option value="Sianów">Sianów</option><option value="Siedlce">Siedlce</option><option value="Sieradz">Sieradz</option><option value="Sierpc">Sierpc</option><option value="Skarżysko Kamienna">Skarżysko Kamienna</option><option value="Skierniewice">Skierniewice</option><option value="Skoczów">Skoczów</option><option value="Sławków">Sławków</option><option value="Sławno">Sławno</option><option value="Słubice">Słubice</option><option value="Słupca">Słupca</option><option value="Słupsk">Słupsk</option><option value="Sochaczew">Sochaczew</option><option value="Sokołów Podlaski">Sokołów Podlaski</option><option value="Sokółka">Sokółka</option><option value="Solec Kujawski">Solec Kujawski</option><option value="Solec Zdrój">Solec Zdrój</option><option value="Sosnowiec">Sosnowiec</option><option value="Stalowa Wola">Stalowa Wola</option><option value="Stara Błotnica">Stara Błotnica</option><option value="Starachowice">Starachowice</option><option value="Stargard">Stargard</option><option value="Staszów">Staszów</option><option value="Strzegom">Strzegom</option><option value="Strzelin">Strzelin</option><option value="Strzyżów">Strzyżów</option><option value="Sucha Beskidzka">Sucha Beskidzka</option><option value="Sulejówek">Sulejówek</option><option value="Suwałki">Suwałki</option><option value="Szamotuły">Szamotuły</option><option value="Szczecin">Szczecin</option><option value="Szczecinek">Szczecinek</option><option value="Szczytno">Szczytno</option><option value="Sztum">Sztum</option><option value="Szydłowiec">Szydłowiec</option><option value="Śrem">Śrem</option><option value="Środa Śląska">Środa Śląska</option><option value="Środa Wlkp">Środa Wlkp</option><option value="Świdnik">Świdnik</option><option value="Świebodzin">Świebodzin</option><option value="Świecie">Świecie</option><option value="Tarnobrzeg">Tarnobrzeg</option><option value="Tarnowskie Góry">Tarnowskie Góry</option><option value="Tarnów">Tarnów</option><option value="Tomaszów Lubelski">Tomaszów Lubelski</option><option value="Toruń">Toruń</option><option value="Trzcianka">Trzcianka</option><option value="Trzebinia">Trzebinia</option><option value="Trzebnica">Trzebnica</option><option value="Tuchola">Tuchola</option><option value="Tuchów Małopolska">Tuchów Małopolska</option><option value="Turek">Turek</option><option value="Tychowo">Tychowo</option><option value="Tychy">Tychy</option><option value="Tykocin">Tykocin</option><option value="Ustrzyki Dolne">Ustrzyki Dolne</option><option value="Wadowice">Wadowice</option><option value="Wałcz">Wałcz</option><option value="Warszawa">Warszawa</option><option value="Wąbrzeźno">Wąbrzeźno</option><option value="Wągrowiec">Wągrowiec</option><option value="Wąsosz">Wąsosz</option><option value="Wejherowo">Wejherowo</option><option value="Węgrów">Węgrów</option><option value="Wieleń">Wieleń</option><option value="Wieliczka">Wieliczka</option><option value="Wieluń">Wieluń</option><option value="Wieruszów">Wieruszów</option><option value="Więcbork">Więcbork</option><option value="Włocławek">Włocławek</option><option value="Włodawa">Włodawa</option><option value="Włoszczowa">Włoszczowa</option><option value="Wodzisław Śląski">Wodzisław Śląski</option><option value="Wolbrom">Wolbrom</option><option value="Wołomin">Wołomin</option><option value="Wrocław">Wrocław</option><option value="Wronki">Wronki</option><option value="Września">Września</option><option value="Wschowa">Wschowa</option><option value="Wysokie Mazowieckie">Wysokie Mazowieckie</option><option value="Wyszków">Wyszków</option><option value="Zabrze">Zabrze</option><option value="Zagórów">Zagórów</option><option value="Zakopane">Zakopane</option><option value="Zambrów">Zambrów</option><option value="Zamość">Zamość</option><option value="Zawiercie">Zawiercie</option><option value="Zduńska Wola">Zduńska Wola</option><option value="Zgierz">Zgierz</option><option value="Złocieniec">Złocieniec</option><option value="Złotoryja">Złotoryja</option><option value="Zwoleń">Zwoleń</option><option value="Żary">Żary</option><option value="Żory">Żory</option><option value="Żuromin">Żuromin</option><option value="Żyrardów">Żyrardów</option><option value="Żywiec">Żywiec</option></select></div>
+      <div class="gl-field"><label class="gl-label" for="c-cinema">Kino</label>
+        <select id="c-cinema" class="gl-select" disabled=""><option value="">Najpierw wybierz miasto</option><option value="__inne">Nie ma mojego kina na liście</option></select></div>
+    </div>
+  </div>
+  <div aria-live="polite" style="flex: 1 1 320px; min-width: 0; background: #FFFFFF; border-radius: 20px; padding: clamp(20px, 3cqi, 32px); display: flex; flex-direction: column; justify-content: center; min-height: 280px; transition: background .3s">
+    
+      <div style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px">
+        <img class="gl-dog" src="/assets/img/dog-peek.webp" alt="" style="width: 190px">
+        <p class="gl-muted" style="max-width: 280px; font-size: 15px">Wybierz miasto i&nbsp;kino, a&nbsp;pokażemy grupę i&nbsp;próg do pokonania.</p>
+      </div>
+    
+    
+  </div>
+</div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px">
+      <div class="gl-card--warm" style="background: #fff; border-radius: 20px; padding: 24px; display: flex; gap: 16px; align-items: flex-start">
+        <span class="gl-num" style="width: 40px; height: 40px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;flex:none" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"></path></svg></span>
+        <div><h3 class="gl-d" style="font-size: 20px">Przekrocz próg</h3><p class="gl-muted" style="font-size: 16px; margin-top: 4px">Kino musi osiągnąć liczbę widzów równą średniej swojej grupy. Dopiero wtedy walczy o&nbsp;nagrodę.</p></div>
+      </div>
+      <div class="gl-card--warm" style="background: #fff; border-radius: 20px; padding: 24px; display: flex; gap: 16px; align-items: flex-start">
+        <span class="gl-num" style="width: 40px; height: 40px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;flex:none" aria-hidden="true"><path d="M3 3v18h18M7 15l4-4 3 3 6-7"></path></svg></span>
+        <div><h3 class="gl-d" style="font-size: 20px">Wynik to wzrost w&nbsp;%</h3><p class="gl-muted" style="font-size: 16px; margin-top: 4px">Liczymy procentowy wzrost widzów „Piesiula” względem średniej grupy. Wygrywa największy wzrost.</p></div>
+      </div>
+      <div class="gl-card--warm" style="background: #fff; border-radius: 20px; padding: 24px; display: flex; gap: 16px; align-items: flex-start">
+        <span class="gl-num" style="width: 40px; height: 40px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;flex:none" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"></path></svg></span>
+        <div><h3 class="gl-d" style="font-size: 20px">Liczy się każdy seans</h3><p class="gl-muted" style="font-size: 16px; margin-top: 4px">Regularne, grupowe i&nbsp;zamknięte pokazy od 1.01 do 28.02.2027. Minimum 4 seanse.</p></div>
+      </div>
+    </div>
+    <p class="gl-muted" style="font-size: 15px">Przy remisie wygrywa kino z&nbsp;większą liczbą widzów w&nbsp;stosunku do liczby mieszkańców miejscowości. Szczegóły w <a class="gl-link" href="#" data-todo>regulaminie</a>.</p>
+  </div>
+</section>
+
+<section data-in id="e-panel" class="gl-section" aria-labelledby="e-panel-h">
+  <div class="gl-wrap" style="max-width: 1320px">
+    <div class="f-panel-wrap" style="border-radius: 28px; padding: clamp(28px, 4.5cqi, 56px); display: flex; flex-wrap: wrap; gap: 40px; align-items: center; background: #F5F5F4">
+      <div style="flex: 1 1 340px; display: flex; flex-direction: column; gap: 14px">
+        <span style="font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #57534E">Panel kina</span>
+        <h2 id="e-panel-h" class="gl-h2" style="font-size: clamp(30px, 3.6cqi, 46px)">Wynik co poniedziałek, w&nbsp;panelu i&nbsp;w&nbsp;mailu</h2>
+        <p style="color: #57534E">Widzisz swój wzrost w&nbsp;procentach, pozycję w&nbsp;grupie i&nbsp;to, ilu widzów brakuje Ci do lidera. Inne kina są anonimowe.</p>
+      </div>
+      <div class="gl-card" id="f-panel-card" aria-live="polite" style="flex: 1.25 1 460px; min-width: 0; padding: 26px; display: flex; flex-direction: column; gap: 20px"><p class="gl-muted">Wczytuję wyniki…</p></div>
+    </div>
+  </div>
+</section>
+
+<section data-in id="e-szanse" class="gl-section" aria-labelledby="e-szanse-h">
+  <div class="gl-wrap" style="max-width: 1320px; display: flex; flex-wrap: wrap; gap: 40px 80px">
+    <div class="e-szanse-side">
+      <h2 id="e-szanse-h" class="gl-h2" style="font-size: clamp(36px, 4.4cqi, 60px)">Jak zwiększyć swoje szanse</h2>
+      <a class="gl-btn gl-btn--dark" href="#" data-todo style="align-self: flex-start">Materiały dla kin <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;flex:none" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+      <img loading="lazy" decoding="async" src="/assets/img/dog-molly.webp" alt="Molly i Piesiul" style="width: min(100%, 340px); margin-top: 16px">
+    </div>
+    <div style="flex: 2 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 28px">
+    <ul class="e-tips">
+      <li><strong>Plakat odpowiednio wcześnie</strong><p>Najlepiej już na Mikołajki.</p></li>
+      <li><strong>Zwiastun przed innymi bajkami</strong><p>Rodziny na sali to najbliżsi widzowie.</p></li>
+      <li><strong>Strona i&nbsp;social media</strong><p>Zapowiedzi, banery, plakat, zwiastun, fotosy.</p></li>
+      <li><strong>Szkoły</strong><p>Plakaty edukacyjne, scenariusze lekcji, wideoprelekcja.</p></li>
+      <li><strong>Ferie</strong><p>Poranki i&nbsp;seanse grupowe dla rodzin.</p></li>
+    </ul>
+    <a class="gl-btn gl-btn--dark e-szanse-cta" href="#" data-todo style="align-self: flex-start">Materiały dla kin <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;flex:none" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+    </div>
+  </div>
+</section>
+
+<section id="e-faq" class="gl-section" aria-labelledby="e-faq-h" style="padding-top: 0">
+  <div class="gl-wrap" style="max-width: 1320px; display: flex; flex-wrap: wrap; gap: 32px 80px">
+    <div style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 14px">
+      <h2 id="e-faq-h" class="gl-h2" style="font-size: clamp(36px, 4.4cqi, 60px)">Pytania</h2>
+      <a class="gl-link" href="#" data-todo style="align-self: flex-start">Wszystkie pytania i&nbsp;regulamin</a>
+    </div>
+    <div style="flex: 2 1 600px; min-width: 0"><div class="gl-faq" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); column-gap: 40px">
+  <div><strong>Kto może wziąć udział?</strong><p>Kina ze stałą lokalizacją i&nbsp;powtarzalnym repertuarem, także działające tylko w&nbsp;weekendy: domy kultury, kina studyjne i&nbsp;sieciowe. Szczegóły znajdziesz w&nbsp;regulaminie.</p></div>
+  <div><strong>Nie ma mojego kina na liście.</strong><p>Zgłoś je, wpisując nazwę w&nbsp;formularzu. Kina spoza listy trafiają do grupy A.</p></div>
+  <div><strong>Czy muszę publikować materiały w&nbsp;social mediach i&nbsp;na stronie internetowej?</strong><p>Publikacja materiałów promocyjnych jest dobrowolna. Zachęcamy jednak do udostępnienia specjalnie przygotowanych grafik i&nbsp;spotów wideo. Dzięki nim łatwiej poinformujesz widzów o&nbsp;seansach i&nbsp;zachęcisz ich do wizyty w&nbsp;kinie, a&nbsp;tym samym zwiększysz swoje szanse na wygraną!</p></div>
+  <div><strong>Gdzie zobaczę wyniki?</strong><p>Co poniedziałek w&nbsp;panelu kina po zalogowaniu i&nbsp;w mailu. Wynik podajemy w&nbsp;procentach, a&nbsp;dystans do lidera w&nbsp;liczbie widzów.</p></div>
+</div>
+</div>
+  </div>
+</section>
+
+<section data-out aria-labelledby="e-cta-h" style="background: #1C1917; color: #fff; padding: clamp(64px, 9cqi, 120px) 0">
+  <div class="gl-wrap" style="max-width: 1320px; display: flex; flex-wrap: wrap; gap: 40px; align-items: center; justify-content: space-between">
+    <div style="flex: 1 1 560px; display: flex; flex-direction: column; gap: 18px">
+      <h2 id="e-cta-h" class="gl-d" style="font-size: clamp(40px, 5.6cqi, 80px); color: #fff; line-height: .98">Czas rozkręcić seanse i&nbsp;zaparzyć <span style="color: #F2661C">zwycięską kawę.</span></h2>
+      <p style="color: #D6D3D1; font-size: 18px; max-width: 560px">Dołącz do pierwszej edycji GRAJ Z&nbsp;M2 FILMS i&nbsp;pokaż, na co stać Twoje kino.</p>
+      <a class="gl-btn gl-btn--lg" href="#" data-register style="align-self: flex-start">Zgłoś kino <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;flex:none" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+    </div>
+    <img class="gl-dog gl-hide-m" loading="lazy" decoding="async" src="/assets/img/dog-jump.webp" alt="" style="width: 250px; margin: -30px 20px -60px 0">
+  </div>
+</section>
+
+</main>
+
+<footer style="padding: 28px 0; font-size: 14px; color: #78716C">
+  <div class="gl-wrap" style="max-width: 1320px; display: flex; flex-wrap: wrap; gap: 12px 32px; justify-content: space-between"><span>Organizator: M2 Films · GRAJ Z&nbsp;M2 FILMS, edycja 01</span><span style="display: flex; gap: 20px"><a href="#" data-todo style="color: #1C1917">Regulamin</a><a href="#" data-todo style="color: #1C1917">FAQ</a><a href="#" data-todo style="color: #1C1917">Kontakt</a></span></div>
+</footer>
+<div class="f-dlg" id="f-dlg" hidden>
+  <div class="f-dlg__bg" data-close></div>
+  <div class="f-dlg__box" role="dialog" aria-modal="true" aria-labelledby="f-h-login">
+    <button type="button" class="f-dlg__x" data-close aria-label="Zamknij">×</button>
+    <form class="f-form" data-form="login" novalidate>
+      <img src="/assets/img/dog-peek.webp" alt="" class="f-dog" width="140" height="92">
+      <h2 class="gl-d f-h" id="f-h-login">Zaloguj się</h2>
+      <div class="gl-field"><label class="gl-label" for="l-city">Miasto</label><select id="l-city" aria-describedby="l-city-e" name="miasto" class="gl-select" data-city><option value="">Wybierz miasto</option></select><p class="f-err" id="l-city-e" data-err="miasto"></p></div><div class="gl-field"><label class="gl-label" for="l-cinema">Kino</label><select id="l-cinema" aria-describedby="l-cinema-e" name="kino" class="gl-select" disabled><option value="">Najpierw wybierz miasto</option></select><p class="f-err" id="l-cinema-e" data-err="kino"></p></div><div class="gl-field"><label class="gl-label" for="l-pass">Hasło</label><div class="f-pass"><input id="l-pass" aria-describedby="l-pass-e" name="haslo" class="gl-input" type="password" maxlength="72" autocomplete="current-password"><button type="button" class="f-reveal" data-reveal aria-pressed="false" aria-controls="l-pass">Pokaż</button></div><p class="f-err" id="l-pass-e" data-err="haslo"></p></div>
+      <p class="f-err f-err--form" data-err="form" role="alert" tabindex="-1"></p>
+      <button class="gl-btn gl-btn--lg" type="submit">Zaloguj się</button>
+      <div class="f-links"><a class="gl-link" href="#" data-forgot>Nie pamiętam hasła</a><a class="gl-link" href="#" data-register>Zgłoś kino</a></div>
+    </form>
+    <form class="f-form" data-form="register" novalidate hidden>
+      <img src="/assets/img/dog-peek.webp" alt="" class="f-dog" width="140" height="92">
+      <h2 class="gl-d f-h" id="f-h-register">Zgłoś kino do konkursu</h2>
+      <div class="gl-field"><label class="gl-label" for="r-city">Miasto</label><select id="r-city" aria-describedby="r-city-e" name="miasto" class="gl-select" data-city data-other><option value="">Wybierz miasto</option></select><p class="f-err" id="r-city-e" data-err="miasto"></p></div>
+      <div class="f-own-city" hidden><div class="gl-field"><label class="gl-label" for="r-own-city">Nazwa miejscowości</label><input id="r-own-city" aria-describedby="r-own-city-e" name="miasto_wlasne" class="gl-input" maxlength="80" autocomplete="address-level2"><p class="f-err" id="r-own-city-e" data-err="miasto_wlasne"></p></div></div>
+      <div class="f-cin"><div class="gl-field"><label class="gl-label" for="r-cinema">Kino</label><select id="r-cinema" aria-describedby="r-cinema-e" name="kino" class="gl-select" disabled><option value="">Najpierw wybierz miasto</option></select><p class="f-err" id="r-cinema-e" data-err="kino"></p></div></div>
+      <div class="f-own" hidden><div class="gl-field"><label class="gl-label" for="r-own">Nazwa kina</label><input id="r-own" aria-describedby="r-own-e r-own-h" name="kino_wlasne" class="gl-input" maxlength="80" autocomplete="organization"><p class="gl-hint" id="r-own-h">Kina spoza listy trafiają do grupy A. M2 sprawdzi zgłoszenie.</p><p class="f-err" id="r-own-e" data-err="kino_wlasne"></p></div></div>
+      <div class="gl-field"><label class="gl-label" for="r-email">E-mail do kontaktu</label><input id="r-email" aria-describedby="r-email-e r-email-h" name="email" class="gl-input" type="email" autocomplete="email" inputmode="email" maxlength="190" placeholder="kino@domena.pl"><p class="gl-hint" id="r-email-h">Tu wyślemy link potwierdzający i wyniki co poniedziałek.</p><p class="f-err" id="r-email-e" data-err="email"></p></div><div class="gl-field"><label class="gl-label" for="r-pass">Hasło</label><div class="f-pass"><input id="r-pass" aria-describedby="r-pass-e r-pass-h" name="haslo" class="gl-input" type="password" maxlength="72" autocomplete="new-password"><button type="button" class="f-reveal" data-reveal aria-pressed="false" aria-controls="r-pass">Pokaż</button></div><p class="gl-hint" id="r-pass-h">Od 8 do 72 znaków.</p><p class="f-err" id="r-pass-e" data-err="haslo"></p></div>
+      <div><label class="f-check"><input type="checkbox" name="regulamin" aria-describedby="r-reg-e"><span>Akceptuję <a class="gl-link" href="#" data-todo>regulamin konkursu</a> i&nbsp;<a class="gl-link" href="#" data-todo>zasady przetwarzania danych</a>.</span></label>
+      <p class="f-err" id="r-reg-e" data-err="regulamin"></p></div>
+      <p class="gl-hint">Administratorem danych jest M2 Films. Adres e-mail wykorzystamy tylko do obsługi konkursu.</p>
+      <p class="f-err f-err--form" data-err="form" role="alert" tabindex="-1"></p>
+      <button class="gl-btn gl-btn--lg" type="submit">Zgłoś kino</button>
+      <div class="f-links"><span class="gl-muted">Masz już konto?</span><a class="gl-link" href="#" data-login>Zaloguj się</a></div>
+    </form>
+    <div class="f-form" data-form="done" hidden>
+      <img src="/assets/img/dog-peek.webp" alt="" class="f-dog" width="140" height="92">
+      <h2 class="gl-d f-h" id="f-h-done">Sprawdź skrzynkę</h2>
+      <p>Wysłaliśmy link potwierdzający na <strong class="js-done-mail"></strong>. Kliknij go, a kino będzie w konkursie i od razu zobaczysz panel.</p>
+      <p class="gl-hint">Nie widzisz maila? Zajrzyj do spamu. Link jest ważny 7 dni.</p>
+      <p class="f-demo js-done-preview" hidden>Podgląd: maile mogą nie dochodzić, <a class="gl-link" href="#" target="_top">potwierdź zgłoszenie tutaj</a>.</p>
+      <button class="gl-btn gl-btn--lg" type="button" data-close>Zamknij</button>
+    </div>
+    <form class="f-form" data-form="forgot" novalidate hidden>
+      <h2 class="gl-d f-h" id="f-h-forgot">Nowe hasło</h2>
+      <p class="gl-muted">Wybierz swoje kino. Link do ustawienia nowego hasła wyślemy na adres e-mail podany przy zgłoszeniu.</p>
+      <div class="gl-field"><label class="gl-label" for="f-city">Miasto</label><select id="f-city" aria-describedby="f-city-e" name="miasto" class="gl-select" data-city><option value="">Wybierz miasto</option></select><p class="f-err" id="f-city-e" data-err="miasto"></p></div><div class="gl-field"><label class="gl-label" for="f-cinema">Kino</label><select id="f-cinema" aria-describedby="f-cinema-e" name="kino" class="gl-select" disabled><option value="">Najpierw wybierz miasto</option></select><p class="f-err" id="f-cinema-e" data-err="kino"></p></div>
+      <p class="f-err f-err--form" data-err="form" role="alert" tabindex="-1"></p>
+      <p class="f-ok" role="status"></p>
+      <button class="gl-btn gl-btn--lg" type="submit">Wyślij link</button>
+      <div class="f-links"><a class="gl-link" href="#" data-login>Wróć do logowania</a></div>
+    </form>
+  </div>
+</div>
+</div>
+
+<script src="/assets/kina.js"></script>
+<script src="/assets/site.js"></script>
+<script src="/assets/konto.js"></script>
+</body>
+</html>
