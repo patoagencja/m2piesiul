@@ -1,9 +1,9 @@
 /* GRAJ Z M2 FILMS · makiety strony głównej · skrypt wspólny (bez zależności) */
 (function () {
   var GROUPS = {
-    A: { range: 'do 100 widzów na film', prog: 54, count: 197, tone: '#FFE9DC' },
-    B: { range: '101–200 widzów na film', prog: 143, count: 118, tone: '#D4EEE3' },
-    C: { range: '201–300 widzów na film', prog: 246, count: 43, tone: '#D9E9FB' },
+    A: { range: 'do 100 widzów na film', prog: 54, count: 189, tone: '#FFE9DC' },
+    B: { range: '101–200 widzów na film', prog: 143, count: 114, tone: '#D4EEE3' },
+    C: { range: '201–300 widzów na film', prog: 246, count: 42, tone: '#D9E9FB' },
     D: { range: 'powyżej 300 widzów na film', prog: 389, count: 28, tone: '#FFF0B8' }
   };
   var ARROW = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;flex:none" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
