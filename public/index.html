@@ -101,7 +101,8 @@
 @container (max-width:640px){.gl .f-logo{height:24px}.gl header a[data-top]{gap:10px!important}.gl header a[data-top]>span img{height:19px!important}}
 @container (max-width:359px){.gl header a[data-top]>span{display:none}}
 .f-m-only{display:none!important}
-@container (max-width:640px){.f-hero-art{display:none!important}.f-m-only{display:inline-flex!important}}
+@container (max-width:640px){.f-hero-art{min-height:330px!important}.gl .f-hero-art .f-hero-dog{width:min(74%,320px)!important}.gl .e-peek{display:none!important}.gl .e-ctas{padding-top:0!important}.f-ribbon__in span{font-size:20px!important}.f-ribbon__in span::after{width:7px!important;height:7px!important;margin:0 16px!important}}
+.f-invite{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 16px;padding:12px 16px;background:#FFE9DC;color:#1C1917;font-size:15px;text-align:center}.f-tile--ok{background:#DCF3E6!important}.f-tile--ok .f-tl{color:#0B5D3B!important}.f-bar-ok>i{background:#16A34A!important}
 .f-deco::before{content:attr(data-n)}
 @container (max-width:960px){.gl-menu-open .f-menu-only{display:block}}
 .gl .f-dlg .f-dog{display:block}
@@ -145,8 +146,6 @@ footer a{display:inline-block;padding:11px 2px}
 
 <section data-out id="top" aria-labelledby="e-hero" style="display: flex; flex-wrap: wrap; border-bottom: 1px solid #E7E5E4">
   <div class="gl-pad-m" style="flex: 1.15 1 560px; min-width: 0; padding: clamp(40px, 6cqi, 96px) clamp(20px, 5cqi, 80px) clamp(40px, 6cqi, 96px) max(48px, calc((100cqi - 1320px) / 2 + 48px)); display: flex; flex-direction: column; gap: 28px; justify-content: center">
-    <span style="font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #78716C">Graj z&nbsp;M2 Films · edycja 01</span>
-    <span class="gl-badge f-m-only" style="align-self: flex-start; background: #FFE9DC; color: #7A2E05; margin-top: -12px">W&nbsp;kinach od 8 stycznia</span>
     <h1 id="e-hero" tabindex="-1" class="gl-d" style="font-size: clamp(48px, 6.4cqi, 96px); line-height: .95; letter-spacing: -.035em">Graj „Piesiula”!<br><span style="color: #F2661C; display: block; font-size: .62em; line-height: 1.02; margin-top: .18em">Rozkręć frekwencję i&nbsp;zgarnij ekspres do kawy!</span></h1>
     <p style="font-size: clamp(18px, 1.5cqi, 21px); max-width: 520px; color: #44403C">Kiniarko, kiniarzu, czas rozkręcić frekwencję i&nbsp;zaparzyć coś dobrego! Konkurs dla kin studyjnych, sieciowych i&nbsp;niezależnych w&nbsp;całej Polsce.</p>
     <div class="gl-stack-m e-ctas" style="display: flex; flex-wrap: wrap; gap: 12px">
@@ -156,9 +155,8 @@ footer a{display:inline-block;padding:11px 2px}
     </div>
   </div>
   <div class="f-hero-art" style="flex: 1 1 440px; min-width: 0; min-height: clamp(420px, 44cqi, 640px); background: #F2661C; position: relative; display: flex; align-items: flex-end; justify-content: center; overflow: hidden">
-    <span class="gl-d f-deco" data-n="01" aria-hidden="true" style="position: absolute; left: 6%; top: 4%; font-size: clamp(120px, 17cqi, 240px); color: rgba(255,255,255,.14); line-height: .8; letter-spacing: -.05em"></span>
     <span class="gl-badge" style="position: absolute; right: 28px; top: 28px; background: #fff; padding: 8px 14px; font-size: 14px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;flex:none" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"></path></svg>W&nbsp;kinach od 8 stycznia</span>
-    <img class="gl-dog" src="/assets/img/dog-bow.webp" fetchpriority="high" alt="Piesiul" style="position: relative; width: clamp(340px, 44cqi, 640px); margin-left: -6%; margin-bottom: -1%">
+    <img class="gl-dog f-hero-dog" src="/assets/img/dog-sit.webp" fetchpriority="high" alt="Piesiul" width="1100" height="946" style="position: relative; width: clamp(280px, 34cqi, 520px); margin-bottom: 3%">
   </div>
 </section>
 
@@ -166,7 +164,7 @@ footer a{display:inline-block;padding:11px 2px}
   <div class="gl-wrap" style="max-width: 1320px; display: flex; flex-wrap: wrap; gap: 48px 80px; align-items: center">
     <div style="flex: 1 1 420px; position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 0; min-height: 420px; background: #F5F5F4; border-radius: 4px; padding: 40px">
       <img loading="lazy" decoding="async" src="/assets/img/ekspres-siemens.webp" alt="Ekspres Siemens EQ6 plus s400" style="width: clamp(180px, 19cqi, 240px)">
-      <img class="gl-dog" loading="lazy" decoding="async" src="/assets/img/dog-box.webp" alt="Piesiul" style="width: clamp(180px, 20cqi, 280px); margin-left: -34px">
+      <img class="gl-dog" loading="lazy" decoding="async" src="/assets/img/dog-box.webp" alt="Piesiul" style="width: clamp(180px, 20cqi, 280px); margin-left: clamp(16px, 3cqi, 40px)">
     </div>
     <div style="flex: 1 1 420px; display: flex; flex-direction: column; gap: 18px">
       <span style="font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #78716C">Nagroda</span>
@@ -196,7 +194,7 @@ footer a{display:inline-block;padding:11px 2px}
       </div>
       <p style="color: #57534E; max-width: 520px">Kina przypisaliśmy do grup na podstawie frekwencji na naszych wcześniejszych filmach familijnych. W&nbsp;każdej grupie wyłonimy jednego zwycięzcę, dzięki czemu szansę na wygraną mają kina różnej wielkości.</p>
     </div>
-    <img loading="lazy" decoding="async" src="/assets/img/dog-pack-c.webp" alt="Piesiul z paczką psów z filmu" style="mix-blend-mode: multiply; display: block; width: min(100%, 900px); margin: 0 auto -24px">
+    <img loading="lazy" decoding="async" src="/assets/img/dog-pack-c.webp" alt="Piesiul z paczką psów z filmu" style="mix-blend-mode: multiply; display: block; width: min(100%, 720px); margin: 0 auto -20px">
   </div>
 </section>
 
@@ -258,7 +256,7 @@ footer a{display:inline-block;padding:11px 2px}
         <div><h3 class="gl-d" style="font-size: 20px">Liczy się każdy seans</h3><p class="gl-muted" style="font-size: 16px; margin-top: 4px">Regularne, grupowe i&nbsp;zamknięte pokazy od 1.01 do 28.02.2027. Minimum 4 seanse.</p></div>
       </div>
     </div>
-    <p class="gl-muted" style="font-size: 15px">Przy remisie wygrywa kino z&nbsp;większą liczbą widzów w&nbsp;stosunku do liczby mieszkańców miejscowości. Szczegóły w <a class="gl-link" href="#" data-todo>regulaminie</a>.</p>
+    <p class="gl-muted" style="font-size: 15px">Przy remisie wygrywa kino z&nbsp;większą liczbą widzów w&nbsp;stosunku do liczby mieszkańców miejscowości. Szczegóły w <a class="gl-link" href="regulamin" target="_blank" rel="noopener">regulaminie</a>.</p>
   </div>
 </section>
 
@@ -299,12 +297,13 @@ footer a{display:inline-block;padding:11px 2px}
   <div class="gl-wrap" style="max-width: 1320px; display: flex; flex-wrap: wrap; gap: 32px 80px">
     <div style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 14px">
       <h2 id="e-faq-h" class="gl-h2" style="font-size: clamp(36px, 4.4cqi, 60px)">Pytania</h2>
-      <a class="gl-link" href="#" data-todo style="align-self: flex-start">Wszystkie pytania i&nbsp;regulamin</a>
+      <a class="gl-link" href="regulamin" target="_blank" rel="noopener" style="align-self: flex-start">Regulamin konkursu</a>
     </div>
     <div style="flex: 2 1 600px; min-width: 0"><div class="gl-faq" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); column-gap: 40px">
   <div><strong>Kto może wziąć udział?</strong><p>Kina ze stałą lokalizacją i&nbsp;powtarzalnym repertuarem, także działające tylko w&nbsp;weekendy: domy kultury, kina studyjne i&nbsp;sieciowe. Szczegóły znajdziesz w&nbsp;regulaminie.</p></div>
   <div><strong>Nie ma mojego kina na liście.</strong><p>Zgłoś je, wpisując nazwę w&nbsp;formularzu. Kina spoza listy trafiają do grupy A.</p></div>
   <div><strong>Czy muszę publikować materiały w&nbsp;social mediach i&nbsp;na stronie internetowej?</strong><p>Publikacja materiałów promocyjnych jest dobrowolna. Zachęcamy jednak do udostępnienia specjalnie przygotowanych grafik i&nbsp;spotów wideo. Dzięki nim łatwiej poinformujesz widzów o&nbsp;seansach i&nbsp;zachęcisz ich do wizyty w&nbsp;kinie, a&nbsp;tym samym zwiększysz swoje szanse na wygraną!</p></div>
+  <div><strong>Mail z&nbsp;linkiem nie dotarł?</strong><p>Sprawdź folder spam. Po 7 dniach można zgłosić się ponownie.</p></div>
   <div><strong>Gdzie zobaczę wyniki?</strong><p>Co poniedziałek w&nbsp;panelu kina po zalogowaniu i&nbsp;w mailu. Wynik podajemy w&nbsp;procentach, a&nbsp;dystans do lidera w&nbsp;liczbie widzów.</p></div>
 </div>
 </div>
@@ -325,7 +324,7 @@ footer a{display:inline-block;padding:11px 2px}
 </main>
 
 <footer style="padding: 28px 0; font-size: 14px; color: #78716C">
-  <div class="gl-wrap" style="max-width: 1320px; display: flex; flex-wrap: wrap; gap: 12px 32px; justify-content: space-between"><span>Organizator: M2 Films · GRAJ Z&nbsp;M2 FILMS, edycja 01</span><span style="display: flex; gap: 20px"><a href="#" data-todo style="color: #1C1917">Regulamin</a><a href="#" data-todo style="color: #1C1917">FAQ</a><a href="#" data-todo style="color: #1C1917">Kontakt</a></span></div>
+  <div class="gl-wrap" style="max-width: 1320px; display: flex; flex-wrap: wrap; gap: 12px 32px; justify-content: space-between"><span>Organizator: M2 Films · GRAJ Z&nbsp;M2 FILMS</span><span style="display: flex; gap: 20px"><a href="regulamin" target="_blank" rel="noopener" style="color: #1C1917">Regulamin</a><a href="#" data-todo style="color: #1C1917">FAQ</a><a href="#" data-todo style="color: #1C1917">Kontakt</a></span></div>
 </footer>
 <div class="f-dlg" id="f-dlg" hidden>
   <div class="f-dlg__bg" data-close></div>
@@ -347,7 +346,7 @@ footer a{display:inline-block;padding:11px 2px}
       <div class="f-cin"><div class="gl-field"><label class="gl-label" for="r-cinema">Kino</label><select id="r-cinema" aria-describedby="r-cinema-e" name="kino" class="gl-select" disabled><option value="">Najpierw wybierz miasto</option></select><p class="f-err" id="r-cinema-e" data-err="kino"></p></div></div>
       <div class="f-own" hidden><div class="gl-field"><label class="gl-label" for="r-own">Nazwa kina</label><input id="r-own" aria-describedby="r-own-e r-own-h" name="kino_wlasne" class="gl-input" maxlength="80" autocomplete="organization"><p class="gl-hint" id="r-own-h">Kina spoza listy trafiają do grupy A. M2 sprawdzi zgłoszenie.</p><p class="f-err" id="r-own-e" data-err="kino_wlasne"></p></div></div>
       <div class="gl-field"><label class="gl-label" for="r-email">E-mail do kontaktu</label><input id="r-email" aria-describedby="r-email-e r-email-h" name="email" class="gl-input" type="email" autocomplete="email" inputmode="email" maxlength="190" placeholder="kino@domena.pl"><p class="gl-hint" id="r-email-h">Tu wyślemy link potwierdzający i wyniki co poniedziałek.</p><p class="f-err" id="r-email-e" data-err="email"></p></div><div class="gl-field"><label class="gl-label" for="r-pass">Hasło</label><div class="f-pass"><input id="r-pass" aria-describedby="r-pass-e r-pass-h" name="haslo" class="gl-input" type="password" maxlength="72" autocomplete="new-password"><button type="button" class="f-reveal" data-reveal aria-pressed="false" aria-controls="r-pass">Pokaż</button></div><p class="gl-hint" id="r-pass-h">Od 8 do 72 znaków.</p><p class="f-err" id="r-pass-e" data-err="haslo"></p></div>
-      <div><label class="f-check"><input type="checkbox" name="regulamin" aria-describedby="r-reg-e"><span>Akceptuję <a class="gl-link" href="#" data-todo>regulamin konkursu</a> i&nbsp;<a class="gl-link" href="#" data-todo>zasady przetwarzania danych</a>.</span></label>
+      <div><label class="f-check"><input type="checkbox" name="regulamin" aria-describedby="r-reg-e"><span>Akceptuję <a class="gl-link" href="regulamin" target="_blank" rel="noopener">regulamin konkursu</a> i&nbsp;<a class="gl-link" href="regulamin#rodo" target="_blank" rel="noopener">zasady przetwarzania danych</a>.</span></label>
       <p class="f-err" id="r-reg-e" data-err="regulamin"></p></div>
       <p class="gl-hint">Administratorem danych jest M2 Films. Adres e-mail wykorzystamy tylko do obsługi konkursu.</p>
       <p class="f-err f-err--form" data-err="form" role="alert" tabindex="-1"></p>

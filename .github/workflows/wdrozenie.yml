@@ -29,6 +29,15 @@ jobs:
         run: |
           [ -n "$H" ] && [ -n "$U" ] && [ -n "$P" ] || { echo "::error::Brak sekretów FTP_HOST / FTP_USERNAME / FTP_PASSWORD w ustawieniach repo"; exit 1; }
 
+      - name: Maile kin z listy M2 (zaszyfrowane w repo)
+        env:
+          K: ${{ secrets.EMAILE_KLUCZ }}
+        run: |
+          # dane/kina-emaile.json.enc -> public/_app/kina-emaile.json (tylko na serwer, _app jest zablokowany)
+          if [ -z "$K" ]; then echo "::warning::Brak sekretu EMAILE_KLUCZ: potwierdzenia pójdą na adres wpisany w zgłoszeniu"; exit 0; fi
+          printf '%s' "$K" > /tmp/k && openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in dane/kina-emaile.json.enc -out public/_app/kina-emaile.json -pass file:/tmp/k; rm -f /tmp/k
+          python3 -c "import json;print(len(json.load(open('public/_app/kina-emaile.json'))),'kin z mailem')"
+
       - name: Instalacja lftp
         run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
 
@@ -57,7 +66,7 @@ jobs:
           code=$(curl -s --max-time 30 -o page.html -w '%{http_code}' "https://$DOMENA/?v=$GITHUB_SHA" || echo 000)
           echo "https://$DOMENA/ -> HTTP $code"
           grep -q 'name="haslo"\|Graj „Piesiula”' page.html && echo "::notice::Strona odpowiada (HTTP $code)" || echo "::warning::Strona nie odpowiada jak trzeba (HTTP $code); sprawdź DNS i SSL"
-          for f in _app/api.php _app/kina.json index.html .htaccess; do
+          for f in _app/api.php _app/kina.json _app/kina-emaile.json index.html .htaccess; do
             c=$(curl -s --max-time 20 -o /dev/null -w '%{http_code}' "https://$DOMENA/$f" || echo 000)
             echo "/$f -> $c (oczekiwane 403 lub 404)"
             case "$c" in 403|404) ;; *) echo "::error::/$f jest dostępny publicznie (HTTP $c)"; exit 1;; esac

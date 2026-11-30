@@ -96,6 +96,16 @@ function on_list(string $city, string $name): bool {
     }
     return false;
 }
+/** e-mails M2 has for a cinema on its list (kina-emaile.json, only on the live server, never in the browser) */
+function m2_emails(string $city, string $name): array {
+    static $m = null;
+    if ($m === null) { $f = __DIR__ . '/kina-emaile.json'; $m = is_file($f) ? (json_decode((string)file_get_contents($f), true) ?: []) : []; }
+    return array_values(array_filter($m[cinema_key($city, $name)] ?? [], fn($e) => is_string($e) && filter_var($e, FILTER_VALIDATE_EMAIL)));
+}
+function mask_email(string $e): string {
+    [$u, $d] = explode('@', $e, 2) + [1 => ''];
+    return mb_substr($u, 0, 2) . str_repeat('•', max(2, min(6, mb_strlen($u) - 2))) . '@' . $d;
+}
 function city_on_list(string $city): ?string {
     foreach (array_keys(kina()) as $c) { if (mb_strtolower(clean_name($c)) === mb_strtolower(clean_name($city))) { return $c; } }
     return null;
@@ -289,9 +299,13 @@ function api_action(string $action): void {
             if ($errors) { fail('Popraw zaznaczone pola.', 422, ['pola' => $errors]); }
             if (limit_hit('rej|' . ip_id(), 10, 3600, true)) { fail('Za dużo zgłoszeń z tej sieci. Spróbuj za godzinę.', 429); }
             $key = cinema_key($city, $name);
+            // option A: a cinema from M2's list confirms from the address M2 has for it; others from the typed address
+            $to = $outside ? [] : m2_emails($city, $name);
+            $fromList = (bool)$to;
+            if (!$to) { $to = [$email]; }
             [$tok, $tokHash] = new_token();
             $acc = ['klucz' => $key, 'miasto' => $city, 'kino' => $name, 'grupa' => $group, 'spoza_listy' => $outside, 'miasto_spoza_listy' => $cityOutside,
-                    'email' => $email, 'haslo' => password_hash($pass, PASSWORD_DEFAULT), 'aktywne' => false, 'wersja' => 1,
+                    'email' => $email, 'email_potwierdzenia' => $to, 'haslo' => password_hash($pass, PASSWORD_DEFAULT), 'aktywne' => false, 'wersja' => 1,
                     'potwierdzenie' => ['hash' => $tokHash, 'do' => time() + CONFIRM_TTL],
                     'zgoda' => ['regulamin' => true, 'kiedy' => date('c'), 'wersja' => 'robocza-2026-11'], 'utworzone' => date('c')];
             $res = store_tx('konta', function (&$d) use ($key, $acc) {
@@ -302,9 +316,11 @@ function api_action(string $action): void {
             });
             if (!$res) { fail('To kino ma już konto albo czeka na potwierdzenie. Zaloguj się albo ustaw nowe hasło.', 409, ['pola' => ['kino' => 'To kino ma już konto.']]); }
             $link = site_url('potwierdz?t=' . $tok);
-            send_mail($email, 'Potwierdź zgłoszenie kina do konkursu GRAJ Z M2 FILMS',
-                "Cześć!\n\nDostaliśmy zgłoszenie kina {$name} ({$city}) do konkursu GRAJ Z M2 FILMS, grupa {$group}.\n\nPotwierdź je, klikając link (ważny 7 dni):\n{$link}\n\nJeśli to nie Ty, zignoruj tę wiadomość.\n\nZespół M2 Films");
-            out(['ok' => true, 'potwierdz' => true, 'email' => $email] + (PREVIEW ? ['link_podglad' => app_base() . 'potwierdz?t=' . $tok] : []));
+            send_mail(implode(', ', $to), 'Potwierdź zgłoszenie kina do konkursu GRAJ Z M2 FILMS',
+                "Cześć!\n\nDostaliśmy zgłoszenie kina {$name} ({$city}) do konkursu GRAJ Z M2 FILMS, zgodnie z regulaminem twoje kino zostało przypisane do grupy {$group}.\n\n"
+                . ($fromList ? "Adres kontaktowy podany w zgłoszeniu: {$email}\n\n" : '')
+                . "Potwierdź zgłoszenie, klikając link (ważny 7 dni):\n{$link}\n\nJeśli to nie Ty, zignoruj tę wiadomość.\n\nZespół M2 Films");
+            out(['ok' => true, 'potwierdz' => true, 'email' => $fromList ? implode(', ', array_map('mask_email', $to)) : $email, 'z_listy' => $fromList] + (PREVIEW ? ['link_podglad' => app_base() . 'potwierdz?t=' . $tok] : []));
 
         case 'logowanie':
             $in = input();
@@ -346,11 +362,11 @@ function api_action(string $action): void {
                 return $d[$key];
             });
             if ($acc) {
-                send_mail($acc['email'], 'Nowe hasło do konkursu GRAJ Z M2 FILMS',
+                send_mail(implode(', ', $acc['email_potwierdzenia'] ?? [$acc['email']]), 'Nowe hasło do konkursu GRAJ Z M2 FILMS',
                     "Cześć!\n\nKtoś (pewnie Ty) poprosił o nowe hasło dla {$acc['kino']} ({$acc['miasto']}).\nUstaw je tutaj, link działa przez godzinę:\n" . site_url('nowe-haslo?t=' . $tok) . "\n\nJeśli to nie Ty, zignoruj tę wiadomość. Dotychczasowe hasło nadal działa.\n\nZespół M2 Films");
             }
             // same answer either way, so nobody can probe which cinemas have accounts or what e-mail they use
-            out(['ok' => true, 'info' => 'Jeśli to kino ma konto, wysłaliśmy link do ustawienia nowego hasła na adres podany przy zgłoszeniu.']);
+            out(['ok' => true, 'info' => 'Jeśli to kino ma konto, wysłaliśmy link do ustawienia nowego hasła na adres, na który przyszło potwierdzenie zgłoszenia.']);
 
         default:
             fail('Nie ma takiej akcji.', 404);
@@ -385,7 +401,7 @@ function confirm_page(): void {
     page_start('Potwierdzenie');
     if ($acc) {
         login_session($acc);
-        echo '<div class="box"><h1>Kino zgłoszone!</h1><p>' . htmlspecialchars($acc['kino'] . ' (' . $acc['miasto'] . ') bierze udział w konkursie, grupa ' . $acc['grupa'] . '.') . (!empty($acc['spoza_listy']) || !empty($acc['miasto_spoza_listy']) ? ' Kino spoza listy M2 sprawdzimy jeszcze ręcznie.' : '') . '</p><a class="b" href="' . htmlspecialchars(app_base()) . '">Przejdź do panelu kina</a></div>';
+        echo '<div class="box"><h1>Dziękujemy za zgłoszenie!</h1><p>' . htmlspecialchars($acc['kino'] . ' bierze udział w konkursie. Naszą zabawę zaczynamy już w styczniu, trzymamy kciuki!') . (!empty($acc['spoza_listy']) || !empty($acc['miasto_spoza_listy']) ? ' Kino spoza listy M2 sprawdzimy jeszcze ręcznie.' : '') . '</p><a class="b" href="' . htmlspecialchars(app_base()) . '">Przejdź do panelu kina</a></div>';
     } else {
         echo '<div class="box"><h1>Link nie działa</h1><p>Link wygasł albo był już użyty. Jeśli kino jest już potwierdzone, po prostu się zaloguj.</p><a class="b" href="' . htmlspecialchars(app_base()) . '">Wróć na stronę</a></div>';
     }

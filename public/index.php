@@ -1,6 +1,6 @@
 <?php
 // m2films-konkurs.pl: konkurs GRAJ Z M2 FILMS („Piesiul”). Router strony i API kont kin.
-// Do startu (PRZED_STARTEM = true) cała strona stoi za hasłem dla M2, potem jest otwarta.
+// Do startu (1.12.2026, 00:00) cała strona stoi za hasłem dla M2, potem otwiera się sama.
 declare(strict_types=1);
 ini_set('display_errors', '0');
 date_default_timezone_set('Europe/Warsaw');
@@ -8,7 +8,9 @@ header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 header("Content-Security-Policy: frame-ancestors 'self'");
 
-const PRZED_STARTEM = true;
+// start zgłoszeń: 1 grudnia 2026, 00:00 czasu polskiego (do tej chwili strona za hasłem dla M2)
+const START = '2026-12-01 00:00:00';
+define('PRZED_STARTEM', time() < (new DateTimeImmutable(START, new DateTimeZone('Europe/Warsaw')))->getTimestamp());
 const PASS_HASH = '$2y$12$u63ElsLU5StubwoGW6s9z.EE2WLpFYoo.eoYPY7G0DHn7lxJ0i58K';
 const COOKIE = 'm2_przed_startem';
 const BASE = '/';
@@ -19,6 +21,14 @@ $p = ltrim(str_replace('\\', '/', s($_GET['p'] ?? '')), '/');
 $safe = $p === '' || (preg_match('#^[A-Za-z0-9._/-]+$#', $p) && !preg_match('#(^|/)\.#', $p));
 $token = hash_hmac('sha256', 'm2films-konkurs', PASS_HASH);
 $open = !PRZED_STARTEM || hash_equals($token, s($_COOKIE[COOKIE] ?? ''));
+
+// regulamin jest jawny także przed startem (link z pierwszego maila do kin)
+if ($p === 'regulamin') {
+    header('Content-Type: text/html; charset=utf-8');
+    header('Cache-Control: no-cache');
+    readfile(__DIR__ . '/regulamin.html');
+    exit;
+}
 
 if ($open) {
     if (!$safe || strpos($p, '_app/') === 0) { not_found(); }

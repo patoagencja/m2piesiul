@@ -57,6 +57,7 @@
     dlg.hidden = false; document.documentElement.classList.add('f-lock');
     outside.forEach(function (n) { n.setAttribute('inert', ''); });
     var first = $('[data-form="' + mode + '"] select:not([disabled]), [data-form="' + mode + '"] input', dlg);
+    if (mode === 'register' && rf.elements.kino.value && rf.elements.kino.value !== '__inne' && !rf.elements.email.value) first = rf.elements.email;
     setTimeout(function () { if (first) first.focus(); }, 30);
   }
   function hide(focusTo) {
@@ -154,7 +155,7 @@
       }
       f.haslo.value = '';
       var done = $('[data-form="done"]', dlg);
-      $('.js-done-mail', done).textContent = r.email;
+      $('.js-done-mail', done).textContent = (r.z_listy ? 'adres kina z listy M2 Films: ' : '') + r.email;
       var pl = $('.js-done-preview', done);
       if (r.link_podglad) { pl.hidden = false; $('a', pl).href = r.link_podglad; } else pl.hidden = true;
       show('done');
@@ -224,18 +225,31 @@
     if (p.do_progu_widzow) miss.push(widzow(p.do_progu_widzow));
     if (p.brak_seansow) miss.push(seansow(p.brak_seansow));
     var tiles =
-      '<div class="f-tile f-tile--hot"><div class="f-tl">Wzrost</div><div class="gl-d f-tv">' + pct(p.wynik) + '</div><div class="f-ts">' + seansow(p.seanse) + '</div></div>' +
+      '<div class="f-tile f-tile--hot' + (q ? ' f-tile--ok' : '') + '"><div class="f-tl">Wzrost</div><div class="gl-d f-tv">' + pct(p.wynik) + '</div><div class="f-ts">' + seansow(p.seanse) + '</div></div>' +
       '<div class="f-tile"><div class="f-tl">Pozycja</div><div class="gl-d f-tv">' + (q ? p.pozycja + '.' : '–') + '</div><div class="f-ts">' + (q ? 'na ' + p.w_rankingu + ' w&nbsp;grupie&nbsp;' + p.grupa : 'w rankingu po przekroczeniu progu') + '</div></div>' +
       (q ? '<div class="f-tile"><div class="f-tl">Do lidera</div><div class="gl-d f-tv f-tv--word">' + (lead ? '1. miejsce' : widzow(p.do_lidera_widzow)) + '</div><div class="f-ts">' + (lead ? 'prowadzisz w grupie' : 'lider: ' + pct(p.lider)) + '</div></div>'
          : '<div class="f-tile"><div class="f-tl">Do progu brakuje</div><div class="gl-d f-tv f-tv--word">' + miss.join(' i ') + '</div><div class="f-ts">próg grupy: ' + p.prog + ' widzów, min. ' + seansow(p.min_seanse) + '</div></div>');
     var bar = '';
     if (q && p.lider > 0) {
       var w = Math.max(4, Math.min(100, p.wynik / p.lider * 100));
-      bar = '<div style="display:flex;flex-direction:column;gap:8px"><div class="gl-bar" role="img" aria-label="Twój wynik ' + pct(p.wynik) + ', lider ' + pct(p.lider) + '"><i style="width:' + w.toFixed(1) + '%"></i></div><div class="gl-muted" style="display:flex;justify-content:space-between;font-size:13px"><span>Ty: ' + pct(p.wynik) + '</span><span>Lider: ' + pct(p.lider) + '</span></div></div>';
+      bar = '<div style="display:flex;flex-direction:column;gap:8px"><div class="gl-bar' + (q ? ' f-bar-ok' : '') + '" role="img" aria-label="Twój wynik ' + pct(p.wynik) + ', lider ' + pct(p.lider) + '"><i style="width:' + w.toFixed(1) + '%"></i></div><div class="gl-muted" style="display:flex;justify-content:space-between;font-size:13px"><span>Ty: ' + pct(p.wynik) + '</span><span>Lider: ' + pct(p.lider) + '</span></div></div>';
     }
     card.innerHTML = head + badge + '</div><div class="f-tiles">' + tiles + '</div>' + bar +
       '<span class="gl-muted" style="font-size:12px">Ostatnia aktualizacja: ' + esc(when) + (p.przykladowe ? ' · dane przykładowe' : '') + '</span>';
   }
 
-  call('me').then(function (r) { if (r.ok && r.zalogowane) setUser(r); });
+  /* individual link from the e-mail to cinemas: ?kino=CODE preselects the city and cinema in the form */
+  var q = ''; try { q = window.top.location.search; } catch (e) { q = location.search; }
+  var kod = (q.match(/[?&]kino=([a-z2-7]{6})(?:&|$)/i) || [])[1];
+  var zapro = kod && (window.KINA_KODY || {})[kod.toLowerCase()];
+  call('me').then(function (r) {
+    if (r.ok && r.zalogowane) { setUser(r); return; }
+    if (!zapro || !KINA[zapro[0]]) return;
+    rf.elements.miasto.value = zapro[0]; fillCinemas(rf.elements.miasto, rf.elements.kino, true);
+    rf.elements.kino.value = zapro[1]; toggleOwn();
+    var bar = document.createElement('div');
+    bar.className = 'f-invite'; bar.setAttribute('data-out', '');
+    bar.innerHTML = '<span>Zaproszenie do konkursu dla: <strong>' + esc(zapro[1]) + ' (' + esc(zapro[0]) + ')</strong></span><a href="#" class="gl-btn gl-btn--sm" data-register>Zgłoś kino</a>';
+    var h = $('.gl header'); if (h) h.parentNode.insertBefore(bar, h.nextSibling);
+  });
 })();
