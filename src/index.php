@@ -25,11 +25,11 @@ $open = !PRZED_STARTEM || hash_equals($token, s($_COOKIE[COOKIE] ?? ''));
 // strona zgłoszeń dla M2 (własne hasło), działa też przed startem
 if ($p === 'panel-m2') { require __DIR__ . '/_app/api.php'; admin_page(); }
 
-// regulamin jest jawny także przed startem (link z pierwszego maila do kin)
-if ($p === 'regulamin') {
+// regulamin i polityka prywatności są jawne także przed startem (link z pierwszego maila do kin)
+if ($p === 'regulamin' || $p === 'polityka-prywatnosci') {
     header('Content-Type: text/html; charset=utf-8');
     header('Cache-Control: no-cache');
-    readfile(__DIR__ . '/regulamin.html');
+    readfile(__DIR__ . '/' . $p . '.html');
     exit;
 }
 
