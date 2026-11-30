@@ -442,3 +442,141 @@ function reset_page(): void {
     echo '</body></html>';
     exit;
 }
+
+// ---------- strona dla M2: lista zgłoszeń (za osobnym hasłem) ----------
+const ADMIN_HASH = '$2y$12$ixHQSJUjCVsm0WnGkyBAl.n0AlHPhDYcXForPzUV7oIKkKy6TKdv.';
+const ADMIN_TTL = 12 * 3600;
+function admin_token(int $exp): string { return $exp . '.' . hash_hmac('sha256', 'm2-admin|' . $exp, ADMIN_HASH); }
+function admin_ok(): bool {
+    $c = s($_COOKIE['m2_admin'] ?? '');
+    if (!preg_match('/^(\d{10})\.[a-f0-9]{64}$/', $c, $m) || (int)$m[1] < time()) { return false; }
+    return hash_equals(admin_token((int)$m[1]), $c);
+}
+function admin_csrf(): string { return hash_hmac('sha256', 'csrf|' . s($_COOKIE['m2_admin'] ?? ''), ADMIN_HASH); }
+function admin_head(string $title): void {
+    header('Content-Type: text/html; charset=utf-8');
+    header('Cache-Control: no-store');
+    header('X-Robots-Tag: noindex, nofollow');
+    echo '<!DOCTYPE html><html lang="pl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>' . htmlspecialchars($title) . '</title><style>'
+       . ':root{--ink:#1C1917;--mut:#57534E;--acc:#C2410C;--line:#E7E5E4;--bg:#F5F5F4}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}'
+       . '.wrap{max-width:1280px;margin:0 auto;padding:20px 16px 60px}h1{font-size:26px;margin:0 0 4px}.mut{color:var(--mut)}'
+       . '.box{background:#fff;border-radius:16px;padding:18px;margin:16px 0;box-shadow:0 8px 24px rgba(0,0,0,.05)}'
+       . '.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.st{background:#fff;border-radius:14px;padding:14px}.st b{display:block;font-size:28px;line-height:1.1}.st span{color:var(--mut);font-size:13px}'
+       . '.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}input,select,button,.btn{font:inherit;min-height:40px;border-radius:10px;border:1.5px solid #D6D3D1;padding:0 12px;background:#fff;color:var(--ink)}'
+       . 'button,.btn{cursor:pointer;font-weight:700;text-decoration:none;display:inline-flex;align-items:center}.pri{background:var(--acc);border-color:var(--acc);color:#fff}'
+       . '.tw{overflow-x:auto;background:#fff;border-radius:16px}table{border-collapse:collapse;width:100%;min-width:900px}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);background:#FAFAF9;position:sticky;top:0}'
+       . '.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}.ok{background:#DCF3E6;color:#0B5D3B}.wait{background:#FEF3C7;color:#92400E}.out{background:#FFE9DC;color:#9A3A06}.chk{background:#E0E7FF;color:#3730A3}'
+       . 'td form{display:inline-flex;gap:4px;margin:2px 0}td button,td select{min-height:32px;padding:0 8px;font-size:13px}.msg{background:#DCF3E6;border-radius:12px;padding:10px 14px;margin:12px 0}.err{color:#B42318;font-weight:600}'
+       . '.login{max-width:380px;margin:12vh auto;background:#fff;border-radius:20px;padding:28px;display:flex;flex-direction:column;gap:12px}.login input,.login button{min-height:50px}'
+       . '</style></head><body>';
+}
+function admin_page(): void {
+    $self = app_base() . 'panel-m2';
+    $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    try {
+        // logowanie
+        if (!admin_ok()) {
+            $err = '';
+            if ($method === 'POST' && isset($_POST['haslo'])) {
+                usleep(300000);
+                if (limit_hit('adm|' . ip_id(), 8, 900, false)) { $err = 'Za dużo prób. Spróbuj za 15 minut.'; }
+                elseif (password_verify(s($_POST['haslo']), ADMIN_HASH)) {
+                    $exp = time() + ADMIN_TTL;
+                    setcookie('m2_admin', admin_token($exp), ['expires' => $exp, 'path' => app_base(), 'secure' => true, 'httponly' => true, 'samesite' => 'Strict']);
+                    header('Location: ' . $self, true, 303); exit;
+                } else { limit_hit('adm|' . ip_id(), 8, 900, true); $err = 'Złe hasło.'; }
+            }
+            admin_head('Zgłoszenia kin · M2 Films');
+            echo '<form class="login" method="post" action="' . htmlspecialchars($self) . '"><h1>Zgłoszenia kin</h1><p class="mut">Strona dla zespołu M2 Films.</p><label for="h"><b>Hasło</b></label><input id="h" name="haslo" type="password" autocomplete="current-password" required autofocus>'
+               . ($err ? '<p class="err" role="alert">' . htmlspecialchars($err) . '</p>' : '') . '<button class="pri" type="submit">Wejdź</button></form></body></html>';
+            exit;
+        }
+        // akcje
+        if ($method === 'POST') {
+            if (!hash_equals(admin_csrf(), s($_POST['csrf'] ?? ''))) { http_response_code(400); exit('Odśwież stronę i spróbuj jeszcze raz.'); }
+            $act = s($_POST['akcja'] ?? ''); $key = s($_POST['klucz'] ?? ''); $msg = '';
+            if ($act === 'wyloguj') {
+                setcookie('m2_admin', '', ['expires' => time() - 3600, 'path' => app_base(), 'secure' => true, 'httponly' => true, 'samesite' => 'Strict']);
+                header('Location: ' . $self, true, 303); exit;
+            }
+            $res = store_tx('konta', function (&$d) use ($act, $key, &$msg) {
+                if (!isset($d[$key]) || $key === cinema_key(DEMO['miasto'], DEMO['kino'])) { return false; }
+                $a = &$d[$key];
+                if ($act === 'zatwierdz') { $a['sprawdzone'] = date('c'); $msg = 'Zatwierdzono: ' . $a['kino']; }
+                elseif ($act === 'grupa' && in_array($_POST['grupa'] ?? '', ['A', 'B', 'C', 'D'], true)) { $a['grupa'] = $_POST['grupa']; $msg = $a['kino'] . ': grupa ' . $a['grupa']; }
+                elseif ($act === 'usun') { $msg = 'Usunięto zgłoszenie: ' . $a['kino'] . ' (' . $a['miasto'] . ')'; unset($d[$key]); }
+                else { return false; }
+                return true;
+            });
+            if ($res) {
+                store_tx('dziennik-m2', function (&$d) use ($msg) { $d[] = ['kiedy' => date('c'), 'co' => $msg]; if (count($d) > 2000) { $d = array_slice($d, -2000); } return true; });
+            }
+            header('Location: ' . $self . '?ok=' . rawurlencode($res ? $msg : 'Nie udało się (odśwież stronę).'), true, 303); exit;
+        }
+        $konta = store_read('konta');
+        unset($konta[cinema_key(DEMO['miasto'], DEMO['kino'])]);
+        $rows = [];
+        foreach ($konta as $k => $a) {
+            $active = !empty($a['aktywne']);
+            if (!$active && ($a['potwierdzenie']['do'] ?? 0) < time()) { $stan = 'wygasło'; }
+            else { $stan = $active ? 'potwierdzone' : 'czeka'; }
+            $rows[] = ['klucz' => $k, 'kino' => $a['kino'], 'miasto' => $a['miasto'], 'grupa' => $a['grupa'], 'stan' => $stan,
+                       'spoza' => !empty($a['spoza_listy']) || !empty($a['miasto_spoza_listy']), 'sprawdzone' => !empty($a['sprawdzone']),
+                       'email' => $a['email'] ?? '', 'potw' => implode(', ', $a['email_potwierdzenia'] ?? []), 'kiedy' => $a['utworzone'] ?? ''];
+        }
+        usort($rows, fn($x, $y) => strcmp($y['kiedy'], $x['kiedy']));
+        // eksport
+        if (isset($_GET['csv'])) {
+            header('Content-Type: text/csv; charset=utf-8');
+            header('Content-Disposition: attachment; filename="zgloszenia-kin-' . date('Y-m-d-Hi') . '.csv"');
+            header('Cache-Control: no-store');
+            $f = fopen('php://output', 'w'); fwrite($f, "\xEF\xBB\xBF");
+            fputcsv($f, ['Kino', 'Miasto', 'Grupa', 'Stan', 'Spoza listy M2', 'Sprawdzone przez M2', 'E-mail kontaktowy', 'Potwierdzenie wysłane na', 'Data zgłoszenia'], ';');
+            foreach ($rows as $r) {
+                $cells = [$r['kino'], $r['miasto'], $r['grupa'], $r['stan'], $r['spoza'] ? 'tak' : 'nie', $r['spoza'] ? ($r['sprawdzone'] ? 'tak' : 'nie') : '', $r['email'], $r['potw'], $r['kiedy'] ? date('Y-m-d H:i', strtotime($r['kiedy'])) : ''];
+                fputcsv($f, array_map(fn($c) => preg_match('/^[=+\-@]/', (string)$c) ? "'" . $c : $c, $cells), ';');
+            }
+            exit;
+        }
+        $cnt = ['potwierdzone' => 0, 'czeka' => 0, 'wygasło' => 0]; $grp = ['A' => 0, 'B' => 0, 'C' => 0, 'D' => 0]; $out = 0; $todo = 0;
+        foreach ($rows as $r) { $cnt[$r['stan']]++; if ($r['stan'] === 'potwierdzone') { $grp[$r['grupa']]++; if ($r['spoza']) { $out++; if (!$r['sprawdzone']) { $todo++; } } } }
+        $all = 0; $inGroup = ['A' => 0, 'B' => 0, 'C' => 0, 'D' => 0];
+        foreach (kina() as $list) { foreach ($list as $row) { $all++; $inGroup[$row[1]] = ($inGroup[$row[1]] ?? 0) + 1; } }
+        $csrf = admin_csrf(); $h = 'htmlspecialchars';
+        admin_head('Zgłoszenia kin · M2 Films');
+        echo '<div class="wrap"><div class="tools" style="justify-content:space-between"><div><h1>Zgłoszenia kin</h1><div class="mut">Stan na ' . date('d.m.Y, H:i') . '. Kino jest w konkursie po kliknięciu linku z maila (stan „potwierdzone”).</div></div>'
+           . '<form method="post" action="' . $h($self) . '"><input type="hidden" name="csrf" value="' . $csrf . '"><input type="hidden" name="akcja" value="wyloguj"><button type="submit">Wyloguj</button></form></div>';
+        if (isset($_GET['ok'])) { echo '<div class="msg" role="status">' . $h(s($_GET['ok'])) . '</div>'; }
+        echo '<div class="stats" style="margin-top:16px">'
+           . '<div class="st"><b>' . $cnt['potwierdzone'] . '</b><span>potwierdzonych kin (z ' . $all . ' na liście M2)</span></div>'
+           . '<div class="st"><b>' . $cnt['czeka'] . '</b><span>czeka na kliknięcie linku</span></div>';
+        foreach ($grp as $g => $n) { echo '<div class="st"><b>' . $n . '</b><span>grupa ' . $g . ' (na liście ' . $inGroup[$g] . ')</span></div>'; }
+        echo '<div class="st"><b>' . $out . '</b><span>spoza listy' . ($todo ? ', <strong style="color:#9A3A06">' . $todo . ' do sprawdzenia</strong>' : '') . '</span></div></div>';
+        echo '<div class="box tools"><input id="q" type="search" placeholder="Szukaj kina, miasta, e-maila" aria-label="Szukaj" style="flex:1;min-width:200px">'
+           . '<select id="fs" aria-label="Stan"><option value="">Wszystkie</option><option value="potwierdzone">Potwierdzone</option><option value="czeka">Czeka na link</option><option value="wygasło">Wygasło</option><option value="spoza">Spoza listy</option><option value="dosprawdzenia">Do sprawdzenia</option></select>'
+           . '<a class="btn pri" href="' . $h($self) . '?csv=1">Pobierz do Excela (CSV)</a></div>';
+        echo '<div class="tw"><table><thead><tr><th>Kino</th><th>Miasto</th><th>Grupa</th><th>Stan</th><th>E-mail kontaktowy</th><th>Zgłoszone</th><th>Spoza listy M2</th></tr></thead><tbody>';
+        if (!$rows) { echo '<tr><td colspan="7" class="mut">Jeszcze nie ma zgłoszeń.</td></tr>'; }
+        foreach ($rows as $r) {
+            $tag = ['potwierdzone' => '<span class="tag ok">potwierdzone</span>', 'czeka' => '<span class="tag wait">czeka na link</span>', 'wygasło' => '<span class="tag">link wygasł</span>'][$r['stan']];
+            $flt = $r['stan'] . ($r['spoza'] ? ' spoza' . ($r['sprawdzone'] ? '' : ' dosprawdzenia') : '');
+            $hid = '<input type="hidden" name="csrf" value="' . $csrf . '"><input type="hidden" name="klucz" value="' . $h($r['klucz']) . '">';
+            $act = '';
+            if ($r['spoza']) {
+                $act = ($r['sprawdzone'] ? '<span class="tag chk">sprawdzone</span><br>' : '<span class="tag out">do sprawdzenia</span><br>'
+                       . '<form method="post" action="' . $h($self) . '">' . $hid . '<input type="hidden" name="akcja" value="zatwierdz"><button type="submit">Zostaw</button></form> ')
+                     . '<form method="post" action="' . $h($self) . '">' . $hid . '<input type="hidden" name="akcja" value="grupa"><select name="grupa" aria-label="Grupa">'
+                     . implode('', array_map(fn($g) => '<option' . ($g === $r['grupa'] ? ' selected' : '') . '>' . $g . '</option>', ['A', 'B', 'C', 'D'])) . '</select><button type="submit">Zmień grupę</button></form> '
+                     . '<form method="post" action="' . $h($self) . '" onsubmit="return confirm(\'Usunąć zgłoszenie tego kina? Kino zniknie z konkursu.\')">' . $hid . '<input type="hidden" name="akcja" value="usun"><button type="submit">Odrzuć</button></form>';
+            }
+            echo '<tr data-f="' . $h($flt) . '" data-q="' . $h(mb_strtolower($r['kino'] . ' ' . $r['miasto'] . ' ' . $r['email'])) . '"><td><b>' . $h($r['kino']) . '</b></td><td>' . $h($r['miasto']) . '</td><td>' . $h($r['grupa']) . '</td><td>' . $tag . '</td><td>'
+               . $h($r['email']) . ($r['potw'] && $r['potw'] !== $r['email'] ? '<br><span class="mut" style="font-size:12px">link wysłany na: ' . $h($r['potw']) . '</span>' : '') . '</td><td>' . ($r['kiedy'] ? date('d.m.Y H:i', strtotime($r['kiedy'])) : '') . '</td><td>' . ($act ?: '<span class="mut">nie</span>') . '</td></tr>';
+        }
+        echo '</tbody></table></div><p class="mut" style="margin-top:14px">Kina spoza listy trafiają do grupy A. „Zostaw” oznacza, że je sprawdziliście, „Odrzuć” usuwa zgłoszenie.</p></div>'
+           . '<script>(function(){var q=document.getElementById("q"),fs=document.getElementById("fs"),tr=[].slice.call(document.querySelectorAll("tbody tr[data-f]"));function go(){var t=q.value.trim().toLowerCase(),f=fs.value;tr.forEach(function(r){r.hidden=!((!t||r.dataset.q.indexOf(t)>-1)&&(!f||(" "+r.dataset.f+" ").indexOf(" "+f+" ")>-1));});}q.addEventListener("input",go);fs.addEventListener("change",go);})();</script></body></html>';
+        exit;
+    } catch (Throwable $e) {
+        error_log('piesiul admin: ' . $e->getMessage());
+        http_response_code(503); admin_head('Błąd'); echo '<div class="wrap"><h1>Chwilowy błąd</h1><p>Odśwież stronę za chwilę.</p></div></body></html>'; exit;
+    }
+}

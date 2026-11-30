@@ -22,6 +22,9 @@ $safe = $p === '' || (preg_match('#^[A-Za-z0-9._/-]+$#', $p) && !preg_match('#(^
 $token = hash_hmac('sha256', 'm2films-konkurs', PASS_HASH);
 $open = !PRZED_STARTEM || hash_equals($token, s($_COOKIE[COOKIE] ?? ''));
 
+// strona zgłoszeń dla M2 (własne hasło), działa też przed startem
+if ($p === 'panel-m2') { require __DIR__ . '/_app/api.php'; admin_page(); }
+
 // regulamin jest jawny także przed startem (link z pierwszego maila do kin)
 if ($p === 'regulamin') {
     header('Content-Type: text/html; charset=utf-8');
