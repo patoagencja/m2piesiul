@@ -1,0 +1,60 @@
+name: Wysyłka zaproszeń do kin
+
+# Uruchamiana tylko ręcznie (Actions -> Wysyłka zaproszeń do kin -> Run workflow).
+# Najpierw tryb „test” na własny adres, potem „wszystkie” z potwierdzeniem WYSYŁAM.
+# Sekrety: BREVO_KLUCZ (klucz API Brevo), EMAILE_KLUCZ (odszyfrowanie listy adresów).
+on:
+  workflow_dispatch:
+    inputs:
+      tryb:
+        description: 'test = tylko adresy testowe, wszystkie = kina z listy M2'
+        type: choice
+        options: [test, wszystkie]
+        default: test
+      adresy_testowe:
+        description: 'Adresy do testu (po przecinku)'
+        default: ''
+      potwierdzenie:
+        description: 'Przy „wszystkie” wpisz WYSYŁAM'
+        default: ''
+      temat:
+        description: 'Temat maila'
+        default: 'Konkurs GRAJ Z M2 FILMS: zgłoście swoje kino'
+      od:
+        description: 'Od którego wiersza listy (1 = od początku)'
+        default: '1'
+      ile:
+        description: 'Ile adresów maksymalnie (limit dzienny Brevo)'
+        default: '10000'
+
+concurrency:
+  group: wysylka
+  cancel-in-progress: false
+
+jobs:
+  wyslij:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Odszyfruj listę adresów
+        env:
+          K: ${{ secrets.EMAILE_KLUCZ }}
+          B: ${{ secrets.BREVO_KLUCZ }}
+        run: |
+          [ -n "$K" ] || { echo "::error::Brak sekretu EMAILE_KLUCZ"; exit 1; }
+          [ -n "$B" ] || { echo "::error::Brak sekretu BREVO_KLUCZ"; exit 1; }
+          printf '%s' "$K" > /tmp/k && openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in dane/zaproszenia.csv.enc -out zaproszenia.csv -pass file:/tmp/k; rm -f /tmp/k
+      - name: Wyślij przez Brevo
+        env:
+          BREVO_KLUCZ: ${{ secrets.BREVO_KLUCZ }}
+          TRYB: ${{ inputs.tryb }}
+          ADRESY_TESTOWE: ${{ inputs.adresy_testowe }}
+          POTWIERDZENIE: ${{ inputs.potwierdzenie }}
+          TEMAT: ${{ inputs.temat }}
+          OD: ${{ inputs.od }}
+          ILE: ${{ inputs.ile }}
+        run: python3 wysylka/wyslij.py
+      - name: Sprzątanie
+        if: always()
+        run: rm -f zaproszenia.csv

@@ -38,6 +38,13 @@ jobs:
           printf '%s' "$K" > /tmp/k && openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in dane/kina-emaile.json.enc -out public/_app/kina-emaile.json -pass file:/tmp/k; rm -f /tmp/k
           python3 -c "import json;print(len(json.load(open('public/_app/kina-emaile.json'))),'kin z mailem')"
 
+      - name: Klucz Brevo (maile ze strony)
+        env:
+          B: ${{ secrets.BREVO_KLUCZ }}
+        run: |
+          if [ -z "$B" ]; then echo "::warning::Brak sekretu BREVO_KLUCZ: maile ze strony idą z serwera"; exit 0; fi
+          python3 -c "import json,os;json.dump({'klucz':os.environ['B']},open('public/_app/brevo.json','w'))"
+
       - name: Instalacja lftp
         run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
 
@@ -66,7 +73,7 @@ jobs:
           code=$(curl -s --max-time 30 -o page.html -w '%{http_code}' "https://$DOMENA/?v=$GITHUB_SHA" || echo 000)
           echo "https://$DOMENA/ -> HTTP $code"
           grep -q 'name="haslo"\|Graj „Piesiula”' page.html && echo "::notice::Strona odpowiada (HTTP $code)" || echo "::warning::Strona nie odpowiada jak trzeba (HTTP $code); sprawdź DNS i SSL"
-          for f in _app/api.php _app/kina.json _app/kina-emaile.json index.html .htaccess; do
+          for f in _app/api.php _app/kina.json _app/kina-emaile.json _app/brevo.json index.html .htaccess; do
             c=$(curl -s --max-time 20 -o /dev/null -w '%{http_code}' "https://$DOMENA/$f" || echo 000)
             echo "/$f -> $c (oczekiwane 403 lub 404)"
             case "$c" in 403|404) ;; *) echo "::error::/$f jest dostępny publicznie (HTTP $c)"; exit 1;; esac

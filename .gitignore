@@ -1,3 +1,5 @@
 .DS_Store
 dane-konkurs/
 public/_app/kina-emaile.json
+public/_app/brevo.json
+zaproszenia.csv

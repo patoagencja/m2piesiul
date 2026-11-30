@@ -141,6 +141,11 @@ function panel_for(array $acc): array {
             if ($w && $w['pct'] >= 0 && $w['seanse'] >= MIN_SEANSE) { $group[cinema_key($city, $row[0])] = $w['pct']; }
         }
     }
+    foreach (store_read('konta') as $k => $a) {   // confirmed cinemas outside M2's list
+        if (empty($a['aktywne']) || $a['grupa'] !== $g || isset($group[$k])) { continue; }
+        $w = $res['wiersze'][$k] ?? null;
+        if ($w && $w['pct'] >= 0 && $w['seanse'] >= MIN_SEANSE) { $group[$k] = $w['pct']; }
+    }
     $qualified = $mine && $mine['pct'] >= 0 && $mine['seanse'] >= MIN_SEANSE;
     if ($qualified) { $group[$key] = $mine['pct']; }
     arsort($group);
@@ -232,6 +237,7 @@ function password_problem(string $p): ?string {
     return null;
 }
 function send_mail(string $to, string $subject, string $body): bool {
+    if (brevo_key() !== '' && brevo_send(['to' => array_map(fn($e) => ['email' => trim($e)], explode(',', $to)), 'subject' => $subject, 'textContent' => $body])) { return true; }
     $headers = "From: Konkurs Piesiul <" . MAIL_FROM . ">\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit";
     $ok = @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $body, $headers, '-f' . MAIL_FROM);
     if (!$ok) { error_log('piesiul: mail() nie wysłał wiadomości'); }
@@ -499,6 +505,10 @@ function admin_page(): void {
                 setcookie('m2_admin', '', ['expires' => time() - 3600, 'path' => app_base(), 'secure' => true, 'httponly' => true, 'samesite' => 'Strict']);
                 header('Location: ' . $self, true, 303); exit;
             }
+            if (($m = admin_results_action($act)) !== null) {
+                store_tx('dziennik-m2', function (&$d) use ($m) { $d[] = ['kiedy' => date('c'), 'co' => $m]; return true; });
+                header('Location: ' . $self . '?ok=' . rawurlencode($m), true, 303); exit;
+            }
             $res = store_tx('konta', function (&$d) use ($act, $key, &$msg) {
                 if (!isset($d[$key]) || $key === cinema_key(DEMO['miasto'], DEMO['kino'])) { return false; }
                 $a = &$d[$key];
@@ -525,6 +535,12 @@ function admin_page(): void {
                        'email' => $a['email'] ?? '', 'potw' => implode(', ', $a['email_potwierdzenia'] ?? []), 'kiedy' => $a['utworzone'] ?? ''];
         }
         usort($rows, fn($x, $y) => strcmp($y['kiedy'], $x['kiedy']));
+        if (isset($_GET['szablon'])) {
+            header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="wyniki-szablon.csv"');
+            $f = fopen('php://output', 'w'); fwrite($f, "\xEF\xBB\xBF"); fputcsv($f, ['Miasto', 'Kino', 'Grupa', 'Widzowie', 'Seanse'], ';');
+            foreach (kina() as $city => $list) { foreach ($list as $row) { fputcsv($f, [$city, $row[0], $row[1], '', ''], ';'); } }
+            exit;
+        }
         // eksport
         if (isset($_GET['csv'])) {
             header('Content-Type: text/csv; charset=utf-8');
@@ -552,6 +568,7 @@ function admin_page(): void {
            . '<div class="st"><b>' . $cnt['czeka'] . '</b><span>czeka na kliknięcie linku</span></div>';
         foreach ($grp as $g => $n) { echo '<div class="st"><b>' . $n . '</b><span>grupa ' . $g . ' (na liście ' . $inGroup[$g] . ')</span></div>'; }
         echo '<div class="st"><b>' . $out . '</b><span>spoza listy' . ($todo ? ', <strong style="color:#9A3A06">' . $todo . ' do sprawdzenia</strong>' : '') . '</span></div></div>';
+        echo admin_results_html($self, $csrf) . '<h2 style="margin:28px 0 6px">Zgłoszone kina</h2>';
         echo '<div class="box tools"><input id="q" type="search" placeholder="Szukaj kina, miasta, e-maila" aria-label="Szukaj" style="flex:1;min-width:200px">'
            . '<select id="fs" aria-label="Stan"><option value="">Wszystkie</option><option value="potwierdzone">Potwierdzone</option><option value="czeka">Czeka na link</option><option value="wygasło">Wygasło</option><option value="spoza">Spoza listy</option><option value="dosprawdzenia">Do sprawdzenia</option></select>'
            . '<a class="btn pri" href="' . $h($self) . '?csv=1">Pobierz do Excela (CSV)</a></div>';
@@ -579,4 +596,195 @@ function admin_page(): void {
         error_log('piesiul admin: ' . $e->getMessage());
         http_response_code(503); admin_head('Błąd'); echo '<div class="wrap"><h1>Chwilowy błąd</h1><p>Odśwież stronę za chwilę.</p></div></body></html>'; exit;
     }
+}
+
+// ---------- Brevo (maile przez API, klucz tylko na serwerze w _app/brevo.json) ----------
+function brevo_key(): string {
+    static $k = null;
+    if ($k === null) { $f = __DIR__ . '/brevo.json'; $k = is_file($f) ? s((json_decode((string)file_get_contents($f), true) ?: [])['klucz'] ?? '') : ''; }
+    return $k;
+}
+function brevo_send(array $payload): bool {
+    if (brevo_key() === '' || !function_exists('curl_init')) { return false; }
+    $payload += ['sender' => ['name' => 'Konkurs Piesiul · M2 Films', 'email' => MAIL_FROM]];
+    $ch = curl_init('https://api.brevo.com/v3/smtp/email');
+    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30,
+        CURLOPT_HTTPHEADER => ['api-key: ' . brevo_key(), 'Content-Type: application/json', 'Accept: application/json'],
+        CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE)]);
+    $r = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    if ($code < 200 || $code >= 300) { error_log('piesiul brevo ' . $code . ' ' . substr((string)$r, 0, 300)); return false; }
+    return true;
+}
+
+// ---------- wyniki od M2: plik CSV/XLSX -> wersja robocza -> publikacja -> maile do kin ----------
+function sheet_rows(string $path, string $name): array {
+    if (preg_match('/\.xlsx$/i', $name)) {
+        $z = new ZipArchive();
+        if ($z->open($path) !== true) { throw new RuntimeException('Nie da się otworzyć pliku Excela.'); }
+        $shared = [];
+        if (($x = $z->getFromName('xl/sharedStrings.xml')) !== false) {
+            $sx = simplexml_load_string($x, 'SimpleXMLElement', LIBXML_NONET);
+            foreach ($sx->si as $si) { $t = ''; foreach ($si->xpath('.//*[local-name()="t"]') as $n) { $t .= (string)$n; } $shared[] = $t; }
+        }
+        $x = $z->getFromName('xl/worksheets/sheet1.xml'); $z->close();
+        if ($x === false) { throw new RuntimeException('W pliku nie ma pierwszego arkusza.'); }
+        $sx = simplexml_load_string($x, 'SimpleXMLElement', LIBXML_NONET);
+        $rows = [];
+        foreach ($sx->sheetData->row as $row) {
+            $r = [];
+            foreach ($row->c as $c) {
+                $col = 0; foreach (str_split(preg_replace('/\d+/', '', (string)$c['r'])) as $ch) { $col = $col * 26 + ord($ch) - 64; }
+                $t = (string)$c['t'];
+                $v = $t === 's' ? ($shared[(int)$c->v] ?? '') : ($t === 'inlineStr' ? (string)$c->is->t : (string)$c->v);
+                $r[$col - 1] = $v;
+            }
+            if ($r) { $max = max(array_keys($r)); $rows[] = array_map(fn($i) => $r[$i] ?? '', range(0, $max)); }
+        }
+        return $rows;
+    }
+    $raw = (string)file_get_contents($path);
+    $raw = preg_replace('/^\xEF\xBB\xBF/', '', $raw);
+    if (!mb_check_encoding($raw, 'UTF-8')) { $raw = mb_convert_encoding($raw, 'UTF-8', 'Windows-1250'); }
+    $first = strtok($raw, "\n");
+    $sep = substr_count($first, ';') >= substr_count($first, ',') ? ';' : (substr_count($first, "\t") > substr_count($first, ',') ? "\t" : ',');
+    $rows = [];
+    foreach (preg_split('/\r\n|\n|\r/', $raw) as $line) { if (trim($line) !== '') { $rows[] = str_getcsv($line, $sep); } }
+    return $rows;
+}
+function num($v): ?float {
+    $v = str_replace([' ', "\xC2\xA0"], '', trim((string)$v));
+    if ($v === '') { return null; }
+    $v = str_replace(',', '.', $v);
+    return is_numeric($v) ? (float)$v : null;
+}
+/** parse M2's weekly file: columns Miasto, Kino, Widzowie (łącznie od 1.01), Seanse (łącznie od 1.01) */
+function parse_results(string $path, string $file): array {
+    $rows = sheet_rows($path, $file);
+    $hdr = null; $cols = [];
+    foreach ($rows as $i => $r) {
+        $c = [];
+        foreach ($r as $j => $v) {
+            $v = mb_strtolower(trim((string)$v));
+            if (strpos($v, 'miast') !== false || strpos($v, 'miejsc') !== false) { $c['miasto'] = $c['miasto'] ?? $j; }
+            elseif (strpos($v, 'kino') !== false || strpos($v, 'nazwa') !== false) { $c['kino'] = $c['kino'] ?? $j; }
+            elseif (strpos($v, 'widz') !== false || strpos($v, 'frekw') !== false) { $c['widzowie'] = $c['widzowie'] ?? $j; }
+            elseif (strpos($v, 'seans') !== false) { $c['seanse'] = $c['seanse'] ?? $j; }
+        }
+        if (count($c) === 4) { $hdr = $i; $cols = $c; break; }
+        if ($i > 10) { break; }
+    }
+    if ($hdr === null) { throw new RuntimeException('Nie znalazłem nagłówków. Pierwszy wiersz musi mieć kolumny: Miasto, Kino, Widzowie, Seanse.'); }
+    // lookup: list cinemas + confirmed cinemas outside the list
+    $idx = [];
+    foreach (kina() as $city => $list) { foreach ($list as $row) { $idx[cinema_key($city, $row[0])] = [$city, $row[0], $row[1]]; } }
+    foreach (store_read('konta') as $k => $a) { if (!empty($a['aktywne']) && !isset($idx[$k])) { $idx[$k] = [$a['miasto'], $a['kino'], $a['grupa']]; } }
+    $out = []; $bad = []; $miss = [];
+    foreach (array_slice($rows, $hdr + 1, null, true) as $i => $r) {
+        $city = clean_name((string)($r[$cols['miasto']] ?? '')); $name = clean_name((string)($r[$cols['kino']] ?? ''));
+        if ($city === '' && $name === '') { continue; }
+        $k = cinema_key($city, $name);
+        $w = num($r[$cols['widzowie']] ?? ''); $sn = num($r[$cols['seanse']] ?? '');
+        if (!isset($idx[$k])) { $miss[] = 'wiersz ' . ($i + 1) . ': ' . $name . ' (' . $city . ')'; continue; }
+        if ($w === null || $sn === null || $w < 0 || $sn < 0) { $bad[] = 'wiersz ' . ($i + 1) . ': ' . $name . ' (' . $city . '), brak liczby widzów albo seansów'; continue; }
+        $p = PROGI[$idx[$k][2]];
+        $out[$k] = ['pct' => round(($w - $p) / $p * 100, 2), 'seanse' => (int)$sn, 'widzowie' => (int)$w];
+    }
+    if (!$out) { throw new RuntimeException('Nie dopasowałem żadnego kina. Sprawdź nazwy miast i kin (jak na liście M2).'); }
+    return ['wiersze' => $out, 'niedopasowane' => $miss, 'bledy' => $bad, 'plik' => $file, 'wczytano' => date('c')];
+}
+function leaders(array $wiersze): array {
+    $idx = [];
+    foreach (kina() as $city => $list) { foreach ($list as $row) { $idx[cinema_key($city, $row[0])] = [$row[0] . ' (' . $city . ')', $row[1]]; } }
+    foreach (store_read('konta') as $k => $a) { if (!isset($idx[$k])) { $idx[$k] = [$a['kino'] . ' (' . $a['miasto'] . ')', $a['grupa']]; } }
+    $g = ['A' => [], 'B' => [], 'C' => [], 'D' => []];
+    foreach ($wiersze as $k => $w) { if (isset($idx[$k]) && $w['pct'] >= 0 && $w['seanse'] >= MIN_SEANSE) { $g[$idx[$k][1]][] = [$idx[$k][0], $w['pct'], $w['widzowie'] ?? null, $w['seanse']]; } }
+    foreach ($g as &$l) { usort($l, fn($a, $b) => $b[1] <=> $a[1] ?: $b[3] <=> $a[3]); $l = array_slice($l, 0, 3); }
+    return $g;
+}
+function fmt_pct(float $v): string { return ($v > 0 ? '+' : ($v < 0 ? '−' : '')) . number_format(abs($v), 2, ',', '') . '%'; }
+/** weekly e-mail to every confirmed cinema (contact address + the address the confirmation went to) */
+function send_results_mail(string $subject, string $extra): array {
+    $res = results(); $sent = 0; $fail = 0; $versions = [];
+    foreach (store_read('konta') as $k => $a) {
+        if (empty($a['aktywne']) || $k === cinema_key(DEMO['miasto'], DEMO['kino'])) { continue; }
+        $p = panel_for($a);
+        $line = !$p['dane'] ? 'Twoje kino nie ma jeszcze wyników w tym zestawieniu.'
+              : ($p['zakwalifikowane'] ? 'Wzrost: ' . fmt_pct((float)$p['wynik']) . ', miejsce ' . $p['pozycja'] . '. w grupie ' . $p['grupa'] . '.'
+              : 'Do progu w grupie ' . $p['grupa'] . ' brakuje jeszcze ' . $p['do_progu_widzow'] . ' widzów' . ($p['brak_seansow'] ? ' i ' . $p['brak_seansow'] . ' seansów' : '') . '.');
+        $to = array_values(array_unique(array_merge([$a['email'] ?? ''], $a['email_potwierdzenia'] ?? [])));
+        $to = array_values(array_filter($to, fn($e) => filter_var($e, FILTER_VALIDATE_EMAIL)));
+        if (!$to) { continue; }
+        $body = "Cześć!\n\n" . ($extra !== '' ? $extra . "\n\n" : '') . "Są nowe wyniki konkursu GRAJ Z M2 FILMS (stan na " . date('d.m.Y', strtotime($res['aktualizacja'] ?? 'now')) . ").\n\n"
+              . "{$a['kino']} ({$a['miasto']}): {$line}\n\nPełny wynik i ranking grupy zobaczysz po zalogowaniu:\n" . site_url() . "\n\nZespół M2 Films";
+        if (brevo_key() !== '') {
+            $versions[] = ['to' => array_map(fn($e) => ['email' => $e], array_slice($to, 0, 50)), 'params' => ['TRESC' => $body]];
+        } else {
+            send_mail(implode(', ', $to), $subject, $body) ? $sent++ : $fail++;
+        }
+    }
+    foreach (array_chunk($versions, 500) as $chunk) {
+        // Brevo: one call, a personal text per cinema through params; on error each mail goes separately
+        @set_time_limit(300);
+        $ok = brevo_send(['subject' => $subject, 'textContent' => '{{ params.TRESC }}', 'messageVersions' => $chunk]);
+        if (!$ok) { foreach ($chunk as $v) { send_mail(implode(', ', array_column($v['to'], 'email')), $subject, $v['params']['TRESC']) ? $sent++ : $fail++; } }
+        else { $sent += count($chunk); }
+    }
+    return [$sent, $fail];
+}
+function admin_results_action(string $act): ?string {
+    if ($act === 'wyniki-wczytaj') {
+        $f = $_FILES['plik'] ?? null;
+        if (!$f || ($f['error'] ?? 1) !== UPLOAD_ERR_OK || $f['size'] > 5 * 1024 * 1024) { return 'Nie udało się wgrać pliku (CSV albo XLSX, do 5 MB).'; }
+        if (!preg_match('/\.(csv|xlsx|txt)$/i', s($f['name']))) { return 'Plik musi być w formacie CSV albo XLSX.'; }
+        $d = parse_results($f['tmp_name'], s($f['name']));
+        store_tx('wyniki-robocze', function (&$x) use ($d) { $x = $d; return true; });
+        return 'Wczytano ' . count($d['wiersze']) . ' kin z pliku ' . $d['plik'] . '. Sprawdź podsumowanie niżej i opublikuj.';
+    }
+    if ($act === 'wyniki-odrzuc') { store_tx('wyniki-robocze', function (&$x) { $x = []; return true; }); return 'Wersja robocza usunięta.'; }
+    if ($act === 'wyniki-opublikuj') {
+        $d = store_read('wyniki-robocze');
+        if (!$d) { return 'Nie ma wczytanego pliku.'; }
+        $week = max(1, min(12, (int)($_POST['tydzien'] ?? 1)));
+        store_tx('wyniki', function (&$x) use ($d, $week) { $x = ['aktualizacja' => date('c'), 'tydzien' => $week, 'wiersze' => $d['wiersze'], 'plik' => $d['plik']]; return true; });
+        store_tx('wyniki-robocze', function (&$x) { $x = []; return true; });
+        @copy(store_file('wyniki'), data_dir() . '/wyniki-tydzien-' . $week . '-' . date('Y-m-d-His') . '.json');
+        return 'Wyniki opublikowane (tydzień ' . $week . '). Kina widzą je już w panelu.';
+    }
+    if ($act === 'maile-wyslij') {
+        $res = results();
+        if (!$res || !empty($res['przykladowe'])) { return 'Najpierw opublikuj wyniki.'; }
+        $subject = trim(s($_POST['temat'] ?? '')) ?: 'Nowe wyniki konkursu GRAJ Z M2 FILMS';
+        [$ok, $bad] = send_results_mail(mb_substr($subject, 0, 150), mb_substr(trim(s($_POST['tekst'] ?? '')), 0, 2000));
+        store_tx('wyniki', function (&$x) use ($ok) { $x['maile'] = ['kiedy' => date('c'), 'ile' => $ok]; return true; });
+        return 'Wysłano maile do ' . $ok . ' kin' . ($bad ? ', nie udało się: ' . $bad : '') . '.';
+    }
+    return null;
+}
+function admin_results_html(string $self, string $csrf): string {
+    $h = 'htmlspecialchars'; $o = '<h2 style="margin:28px 0 6px">Wyniki tygodniowe</h2>';
+    $hid = '<input type="hidden" name="csrf" value="' . $csrf . '">';
+    $res = store_read('wyniki'); $draft = store_read('wyniki-robocze');
+    $o .= '<div class="box"><p style="margin:0 0 10px">' . ($res && empty($res['przykladowe'])
+        ? 'Opublikowane: <b>tydzień ' . (int)$res['tydzien'] . '</b>, ' . date('d.m.Y H:i', strtotime($res['aktualizacja'])) . ' (' . count($res['wiersze']) . ' kin, plik ' . $h($res['plik'] ?? '') . ').' . (!empty($res['maile']) ? ' Maile wysłane ' . date('d.m.Y H:i', strtotime($res['maile']['kiedy'])) . ' do ' . (int)$res['maile']['ile'] . ' kin.' : ' <b>Maile do kin jeszcze nie wysłane.</b>')
+        : 'Nic jeszcze nie opublikowano.') . '</p>'
+        . '<form class="tools" method="post" enctype="multipart/form-data" action="' . $h($self) . '">' . $hid . '<input type="hidden" name="akcja" value="wyniki-wczytaj"><input type="file" name="plik" accept=".csv,.xlsx" required aria-label="Plik z wynikami" style="padding-top:8px"><button type="submit" class="pri">Wczytaj plik</button>'
+        . '<a class="btn" href="' . $h($self) . '?szablon=1">Pobierz szablon</a></form>'
+        . '<p class="mut" style="margin:10px 0 0;font-size:13px">Kolumny: Miasto, Kino, Widzowie, Seanse (łącznie od 1 stycznia). Nazwy jak na liście kin M2. Wzrost liczymy wg regulaminu: (W − P) / P × 100%.</p></div>';
+    if ($draft) {
+        $o .= '<div class="box" style="border:2px solid #F2661C"><h3 style="margin:0 0 8px">Do sprawdzenia przed publikacją: ' . $h($draft['plik']) . '</h3><p>Dopasowano <b>' . count($draft['wiersze']) . '</b> kin.'
+            . ($draft['niedopasowane'] ? ' <b style="color:#B42318">Nie dopasowano ' . count($draft['niedopasowane']) . ':</b></p><ul style="max-height:160px;overflow:auto;margin:6px 0">' . implode('', array_map(fn($x) => '<li>' . $h($x) . '</li>', $draft['niedopasowane'])) . '</ul>' : '</p>')
+            . ($draft['bledy'] ? '<p><b style="color:#B42318">Błędne wiersze:</b></p><ul style="margin:6px 0">' . implode('', array_map(fn($x) => '<li>' . $h($x) . '</li>', $draft['bledy'])) . '</ul>' : '');
+        $o .= '<div class="stats">';
+        foreach (leaders($draft['wiersze']) as $g => $l) {
+            $o .= '<div class="st"><span>Grupa ' . $g . ', prowadzą:</span>' . ($l ? '<ol style="margin:6px 0 0;padding-left:18px">' . implode('', array_map(fn($x) => '<li>' . $h($x[0]) . ' <span style="font-weight:700;color:#0B5D3B">' . fmt_pct($x[1]) . '</span></li>', $l)) . '</ol>' : '<p class="mut">nikt nad progiem</p>') . '</div>';
+        }
+        $o .= '</div><div class="tools" style="margin-top:14px"><form class="tools" method="post" action="' . $h($self) . '">' . $hid . '<input type="hidden" name="akcja" value="wyniki-opublikuj"><label>Tydzień <input name="tydzien" type="number" min="1" max="12" value="' . (min(12, (int)($res['tydzien'] ?? 0) + 1)) . '" style="width:80px"></label><button class="pri" type="submit">Opublikuj na stronie</button></form>'
+            . '<form method="post" action="' . $h($self) . '">' . $hid . '<input type="hidden" name="akcja" value="wyniki-odrzuc"><button type="submit">Odrzuć plik</button></form></div></div>';
+    }
+    if ($res && empty($res['przykladowe'])) {
+        $o .= '<div class="box"><h3 style="margin:0 0 8px">Mail do zgłoszonych kin</h3><form method="post" action="' . $h($self) . '" style="display:flex;flex-direction:column;gap:8px" onsubmit="return confirm(\'Wysłać mail do wszystkich potwierdzonych kin?\')">' . $hid . '<input type="hidden" name="akcja" value="maile-wyslij">'
+            . '<input name="temat" value="Nowe wyniki konkursu GRAJ Z M2 FILMS" aria-label="Temat"><textarea name="tekst" rows="3" placeholder="Dodatkowy tekst na początku maila (opcjonalnie, np. ogłoszenie zwycięzców)" style="font:inherit;border:1.5px solid #D6D3D1;border-radius:10px;padding:10px"></textarea>'
+            . '<p class="mut" style="margin:0;font-size:13px">Każde kino dostaje swój wynik (wzrost i miejsce albo ile brakuje do progu) i link do panelu.' . (brevo_key() !== '' ? ' Wysyłka przez Brevo.' : ' Wysyłka z serwera (Brevo nie jest podpięte).') . '</p><button class="pri" type="submit" style="align-self:flex-start">Wyślij maile</button></form></div>';
+    }
+    return $o;
 }
