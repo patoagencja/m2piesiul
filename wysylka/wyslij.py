@@ -17,19 +17,22 @@ def brevo(versions):
     if os.environ.get('ODPOWIEDZ_NA'): body['replyTo'] = {'email': os.environ['ODPOWIEDZ_NA']}
     req = urllib.request.Request(os.environ.get('BREVO_URL', 'https://api.brevo.com/v3/smtp/email'), data=json.dumps(body).encode(), method='POST',
                                  headers={'api-key': KLUCZ, 'Content-Type': 'application/json', 'Accept': 'application/json'})
-    for proba in range(3):
+    # ponawiamy tylko „za dużo zapytań” (429: Brevo nic nie przyjął); przy innych błędach stop, żeby nie wysłać dwa razy
+    for proba in range(4):
         try:
             with urllib.request.urlopen(req, timeout=60) as r: return r.status
         except urllib.error.HTTPError as e:
             print('Brevo błąd', e.code, e.read().decode()[:500])
-            if e.code < 500 and e.code != 429: sys.exit(1)
-        time.sleep(10 * (proba + 1))
-    sys.exit('Brevo nie odpowiada')
+            if e.code != 429: return None
+        except Exception as e:
+            print('Brak odpowiedzi Brevo:', e); return None
+        time.sleep(15 * (proba + 1))
+    return None
 
 if TRYB == 'test':
     if not TEST: sys.exit('Podaj adresy testowe')
     r = rows[0]
-    brevo([{'to': [{'email': a}], 'params': {'LINK': r['LINK'], 'KINO': r['KINO']}} for a in TEST])
+    if not brevo([{'to': [{'email': a}], 'params': {'LINK': r['LINK'], 'KINO': r['KINO']}} for a in TEST]): sys.exit('Test nie wysłany')
     print(f'Wysłano test do {len(TEST)} adresów (link przykładowego kina: {r["KINO"]}, {r["MIASTO"]})')
     sys.exit(0)
 if TRYB != 'wszystkie' or os.environ.get('POTWIERDZENIE') != 'WYSYŁAM':
@@ -38,7 +41,9 @@ part = rows[OD - 1:OD - 1 + ILE]
 print(f'Wysyłam wiersze {OD}–{OD + len(part) - 1} ({len(part)} adresów)')
 for i in range(0, len(part), 100):
     chunk = part[i:i + 100]
-    brevo([{'to': [{'email': r['EMAIL']}], 'params': {'LINK': r['LINK'], 'KINO': r['KINO']}} for r in chunk])
+    if not brevo([{'to': [{'email': r['EMAIL']}], 'params': {'LINK': r['LINK'], 'KINO': r['KINO']}} for r in chunk]):
+        print(f'::error::Wysyłka przerwana. Wysłano wiersze {OD}–{OD + i - 1}. Sprawdź w Brevo (Transactional → Logs), czy wiersze od {OD + i} nie wyszły, i uruchom ponownie z „od” = {OD + i}.')
+        sys.exit(1)
     print(f'  wysłano {OD + i}–{OD + i + len(chunk) - 1}')
     time.sleep(2)
 print('Gotowe. Jeśli limit Brevo przerwał wysyłkę, uruchom ponownie z „od” = pierwszy niewysłany wiersz.')
