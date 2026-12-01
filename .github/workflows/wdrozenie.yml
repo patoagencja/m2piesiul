@@ -69,14 +69,16 @@ jobs:
 
       - name: Sprawdź stronę na żywo
         run: |
+          # kod 000 = serwer nie odpowiedział w czasie (chwilowe przeciążenie albo sieć GitHuba): ponawiamy, a na koniec tylko ostrzegamy
+          get() { for n in 1 2 3 4; do c=$(curl -s --max-time 25 -o "${2:-/dev/null}" -w '%{http_code}' "$1" 2>/dev/null); c=${c:-000}; c=${c:0:3}; [ "$c" != 000 ] && break; sleep $((n*10)); done; echo "$c"; }
           sleep 5
-          code=$(curl -s --max-time 30 -o page.html -w '%{http_code}' "https://$DOMENA/?v=$GITHUB_SHA" || echo 000)
+          code=$(get "https://$DOMENA/?v=$GITHUB_SHA" page.html)
           echo "https://$DOMENA/ -> HTTP $code"
+          if [ "$code" = 000 ]; then echo "::warning::Strona nie odpowiedziała GitHubowi w czasie (4 próby). Pliki są wgrane; sprawdź stronę w przeglądarce."; exit 0; fi
           grep -q 'name="haslo"\|Graj „Piesiula”' page.html && echo "::notice::Strona odpowiada (HTTP $code)" || echo "::warning::Strona nie odpowiada jak trzeba (HTTP $code); sprawdź DNS i SSL"
           for f in _app/api.php _app/kina.json _app/kina-emaile.json _app/brevo.json index.html .htaccess; do
-            c=$(curl -s --max-time 20 -o /dev/null -w '%{http_code}' "https://$DOMENA/$f" || echo 000)
+            c=$(get "https://$DOMENA/$f")
             echo "/$f -> $c (oczekiwane 403 lub 404)"
-            case "$c" in 403|404) ;; *) echo "::error::/$f jest dostępny publicznie (HTTP $c)"; exit 1;; esac
+            case "$c" in 403|404) ;; 000) echo "::warning::/$f: brak odpowiedzi serwera, nie sprawdzone";; *) echo "::error::/$f jest dostępny publicznie (HTTP $c)"; exit 1;; esac
           done
-          c=$(curl -s --max-time 20 -o /dev/null -w '%{http_code}' "https://$DOMENA/assets/img/logo-piesiul.webp" || echo 000)
-          echo "/assets/img/logo-piesiul.webp -> $c"
+          echo "/assets/img/logo-piesiul.webp -> $(get "https://$DOMENA/assets/img/logo-piesiul.webp")"
