@@ -236,9 +236,37 @@ function password_problem(string $p): ?string {
     if (in_array(mb_strtolower($p), ['12345678', '123456789', '1234567890', 'password', 'haslo123', 'qwertyui', 'qwerty123', 'piesiul1', 'kino1234', '11111111', '00000000'], true)) { return 'To hasło jest zbyt popularne. Wymyśl inne.'; }
     return null;
 }
-function send_mail(string $to, string $subject, string $body): bool {
-    if (brevo_key() !== '' && brevo_send(['to' => array_map(fn($e) => ['email' => trim($e)], explode(',', $to)), 'subject' => $subject, 'textContent' => $body])) { return true; }
-    $headers = "From: Konkurs Piesiul <" . MAIL_FROM . ">\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit";
+/** HTML e-mail in the film's style (poster on top, orange button), same look as the invitation to cinemas */
+function mail_html(array $paras, ?array $button = null, string $small = ''): string {
+    $img = SITE . '/assets/img/mail/';
+    $o = '<!DOCTYPE html><html lang="pl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>GRAJ Z M2 FILMS</title></head>'
+       . '<body style="margin:0;padding:0;background:#F5F5F4"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F5F5F4"><tr><td align="center" style="padding:24px 12px">'
+       . '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:16px;overflow:hidden;font-family:Arial,Helvetica,sans-serif;color:#1C1917;font-size:16px;line-height:1.55">'
+       . '<tr><td style="padding:0;line-height:0"><img src="' . $img . 'mail-plakat.jpg" alt="Uroczo brzydki PIESIUL. W kinach od 8 stycznia" width="600" style="display:block;width:100%;max-width:600px;height:auto;border:0"></td></tr>'
+       . '<tr><td style="padding:28px">';
+    foreach ($paras as $para) { $o .= '<p style="margin:0 0 14px">' . $para . '</p>'; }
+    if ($button) {
+        $o .= '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 10px"><tr><td style="background:#F2661C;border-radius:12px"><a href="' . htmlspecialchars($button[1]) . '" style="display:inline-block;padding:14px 26px;color:#ffffff;font-weight:bold;text-decoration:none;font-size:17px">' . htmlspecialchars($button[0]) . '</a></td></tr></table>'
+            . '<p style="margin:0 0 18px;font-size:13px;color:#57534E;word-break:break-all">' . htmlspecialchars($button[1]) . '</p>';
+    }
+    if ($small !== '') { $o .= '<p style="margin:0 0 14px;font-size:14px;color:#57534E">' . $small . '</p>'; }
+    $o .= '<p style="margin:0">Zespół M2 Films</p></td></tr>'
+        . '<tr><td style="padding:16px 28px;background:#FAF7F2;font-size:12px;color:#78716C">Organizator: M2 Films sp. z o.o. · <a href="' . SITE . '/regulamin" style="color:#C2410C">Regulamin konkursu</a> · <a href="' . SITE . '/polityka-prywatnosci" style="color:#C2410C">Polityka prywatności</a></td></tr>'
+        . '</table></td></tr></table></body></html>';
+    return $o;
+}
+function send_mail(string $to, string $subject, string $body, ?string $html = null): bool {
+    $list = array_map(fn($e) => ['email' => trim($e)], explode(',', $to));
+    if (brevo_key() !== '' && brevo_send(['to' => $list, 'subject' => $subject, 'textContent' => $body] + ($html !== null ? ['htmlContent' => $html] : []))) { return true; }
+    $headers = "From: Konkurs Piesiul <" . MAIL_FROM . ">\r\nMIME-Version: 1.0\r\n";
+    if ($html !== null) {
+        $b = 'piesiul-' . bin2hex(random_bytes(8));
+        $headers .= "Content-Type: multipart/alternative; boundary=\"$b\"";
+        $body = "--$b\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n" . $body . "\r\n"
+              . "--$b\r\nContent-Type: text/html; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($html)) . "--$b--\r\n";
+    } else {
+        $headers .= "Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit";
+    }
     $ok = @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $body, $headers, '-f' . MAIL_FROM);
     if (!$ok) { error_log('piesiul: mail() nie wysłał wiadomości'); }
     return $ok;
@@ -322,10 +350,15 @@ function api_action(string $action): void {
             });
             if (!$res) { fail('To kino ma już konto albo czeka na potwierdzenie. Zaloguj się albo ustaw nowe hasło.', 409, ['pola' => ['kino' => 'To kino ma już konto.']]); }
             $link = site_url('potwierdz?t=' . $tok);
+            $e = fn($x) => htmlspecialchars((string)$x, ENT_QUOTES);
             send_mail(implode(', ', $to), 'Potwierdź zgłoszenie kina do konkursu GRAJ Z M2 FILMS',
                 "Cześć!\n\nDostaliśmy zgłoszenie kina {$name} ({$city}) do konkursu GRAJ Z M2 FILMS, zgodnie z regulaminem twoje kino zostało przypisane do grupy {$group}.\n\n"
                 . ($fromList ? "Adres kontaktowy podany w zgłoszeniu: {$email}\n\n" : '')
-                . "Potwierdź zgłoszenie, klikając link (ważny 7 dni):\n{$link}\n\nJeśli to nie Ty, zignoruj tę wiadomość.\n\nZespół M2 Films");
+                . "Potwierdź zgłoszenie, klikając link (ważny 7 dni):\n{$link}\n\nJeśli to nie Ty, zignoruj tę wiadomość.\n\nZespół M2 Films",
+                mail_html(['Cześć!', 'Dostaliśmy zgłoszenie kina <strong>' . $e($name) . ' (' . $e($city) . ')</strong> do konkursu <strong>GRAJ Z M2 FILMS</strong>, zgodnie z regulaminem twoje kino zostało przypisane do <strong style="color:#C2410C">grupy ' . $e($group) . '</strong>.']
+                    + ($fromList ? [2 => 'Adres kontaktowy podany w zgłoszeniu: ' . $e($email)] : [])
+                    + [3 => 'Potwierdź zgłoszenie, klikając przycisk (link ważny 7 dni):'],
+                    ['Potwierdź zgłoszenie', $link], 'Jeśli to nie Ty, zignoruj tę wiadomość.'));
             out(['ok' => true, 'potwierdz' => true, 'email' => $fromList ? implode(', ', array_map('mask_email', $to)) : $email, 'z_listy' => $fromList] + (PREVIEW ? ['link_podglad' => app_base() . 'potwierdz?t=' . $tok] : []));
 
         case 'logowanie':
@@ -368,8 +401,11 @@ function api_action(string $action): void {
                 return $d[$key];
             });
             if ($acc) {
+                $rl = site_url('nowe-haslo?t=' . $tok);
                 send_mail(implode(', ', $acc['email_potwierdzenia'] ?? [$acc['email']]), 'Nowe hasło do konkursu GRAJ Z M2 FILMS',
-                    "Cześć!\n\nKtoś (pewnie Ty) poprosił o nowe hasło dla {$acc['kino']} ({$acc['miasto']}).\nUstaw je tutaj, link działa przez godzinę:\n" . site_url('nowe-haslo?t=' . $tok) . "\n\nJeśli to nie Ty, zignoruj tę wiadomość. Dotychczasowe hasło nadal działa.\n\nZespół M2 Films");
+                    "Cześć!\n\nKtoś (pewnie Ty) poprosił o nowe hasło dla {$acc['kino']} ({$acc['miasto']}).\nUstaw je tutaj, link działa przez godzinę:\n" . $rl . "\n\nJeśli to nie Ty, zignoruj tę wiadomość. Dotychczasowe hasło nadal działa.\n\nZespół M2 Films",
+                    mail_html(['Cześć!', 'Ktoś (pewnie Ty) poprosił o nowe hasło dla <strong>' . htmlspecialchars($acc['kino'] . ' (' . $acc['miasto'] . ')') . '</strong>. Ustaw je przyciskiem poniżej, link działa przez godzinę.'],
+                        ['Ustaw nowe hasło', $rl], 'Jeśli to nie Ty, zignoruj tę wiadomość. Dotychczasowe hasło nadal działa.'));
             }
             // same answer either way, so nobody can probe which cinemas have accounts or what e-mail they use
             out(['ok' => true, 'info' => 'Jeśli to kino ma konto, wysłaliśmy link do ustawienia nowego hasła na adres, na który przyszło potwierdzenie zgłoszenia.']);
@@ -607,7 +643,7 @@ function brevo_key(): string {
 function brevo_send(array $payload): bool {
     if (brevo_key() === '' || !function_exists('curl_init')) { return false; }
     $payload += ['sender' => ['name' => 'Konkurs Piesiul · M2 Films', 'email' => MAIL_FROM]];
-    $ch = curl_init('https://api.brevo.com/v3/smtp/email');
+    $ch = curl_init(getenv('PIESIUL_BREVO_URL') ?: 'https://api.brevo.com/v3/smtp/email');
     curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30,
         CURLOPT_HTTPHEADER => ['api-key: ' . brevo_key(), 'Content-Type: application/json', 'Accept: application/json'],
         CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE)]);
@@ -702,6 +738,12 @@ function leaders(array $wiersze): array {
     return $g;
 }
 function fmt_pct(float $v): string { return ($v > 0 ? '+' : ($v < 0 ? '−' : '')) . number_format(abs($v), 2, ',', '') . '%'; }
+/** weekly results e-mail body; values are already HTML-safe (escaped text or Brevo placeholders) */
+function results_html(array $v): string {
+    return mail_html(array_values(array_filter(['Cześć!', trim($v['EXTRA']) !== '' ? '<span style="white-space:pre-line">' . $v['EXTRA'] . '</span>' : '', 'Są nowe wyniki konkursu <strong>GRAJ Z M2 FILMS</strong> (stan na ' . $v['DATA'] . ').',
+        '<span style="display:block;background:#FFF1E8;border-radius:12px;padding:14px 16px"><strong>' . $v['KINO'] . '</strong><br>' . $v['WYNIK'] . '</span>',
+        'Pełny wynik i ranking grupy zobaczysz po zalogowaniu.'])), ['Zobacz wyniki w panelu', site_url()]);
+}
 /** weekly e-mail to every confirmed cinema (contact address + the address the confirmation went to) */
 function send_results_mail(string $subject, string $extra): array {
     $res = results(); $sent = 0; $fail = 0; $versions = [];
@@ -716,17 +758,19 @@ function send_results_mail(string $subject, string $extra): array {
         if (!$to) { continue; }
         $body = "Cześć!\n\n" . ($extra !== '' ? $extra . "\n\n" : '') . "Są nowe wyniki konkursu GRAJ Z M2 FILMS (stan na " . date('d.m.Y', strtotime($res['aktualizacja'] ?? 'now')) . ").\n\n"
               . "{$a['kino']} ({$a['miasto']}): {$line}\n\nPełny wynik i ranking grupy zobaczysz po zalogowaniu:\n" . site_url() . "\n\nZespół M2 Films";
+        $prm = ['KINO' => $a['kino'] . ' (' . $a['miasto'] . ')', 'WYNIK' => $line, 'DATA' => date('d.m.Y', strtotime($res['aktualizacja'] ?? 'now')), 'EXTRA' => $extra];
         if (brevo_key() !== '') {
-            $versions[] = ['to' => array_map(fn($e) => ['email' => $e], array_slice($to, 0, 50)), 'params' => ['TRESC' => $body]];
+            $versions[] = ['to' => array_map(fn($e) => ['email' => $e], array_slice($to, 0, 50)), 'params' => $prm + ['TRESC' => $body]];
         } else {
-            send_mail(implode(', ', $to), $subject, $body) ? $sent++ : $fail++;
+            send_mail(implode(', ', $to), $subject, $body, results_html(array_map('htmlspecialchars', $prm))) ? $sent++ : $fail++;
         }
     }
     foreach (array_chunk($versions, 500) as $chunk) {
         // Brevo: one call, a personal text per cinema through params; on error each mail goes separately
         @set_time_limit(300);
-        $ok = brevo_send(['subject' => $subject, 'textContent' => '{{ params.TRESC }}', 'messageVersions' => $chunk]);
-        if (!$ok) { foreach ($chunk as $v) { send_mail(implode(', ', array_column($v['to'], 'email')), $subject, $v['params']['TRESC']) ? $sent++ : $fail++; } }
+        $tpl = results_html(['KINO' => '{{ params.KINO }}', 'WYNIK' => '{{ params.WYNIK }}', 'DATA' => '{{ params.DATA }}', 'EXTRA' => htmlspecialchars($extra)]);
+        $ok = brevo_send(['subject' => $subject, 'textContent' => '{{ params.TRESC }}', 'htmlContent' => $tpl, 'messageVersions' => $chunk]);
+        if (!$ok) { foreach ($chunk as $v) { $pp = $v['params']; unset($pp['TRESC']); send_mail(implode(', ', array_column($v['to'], 'email')), $subject, $v['params']['TRESC'], results_html(array_map('htmlspecialchars', $pp))) ? $sent++ : $fail++; } }
         else { $sent += count($chunk); }
     }
     return [$sent, $fail];
