@@ -14,6 +14,7 @@ print(f'Lista: {len(rows)} adresów')
 
 def brevo(versions):
     body = {'sender': NADAWCA, 'subject': TEMAT, 'htmlContent': html, 'messageVersions': versions}
+    body['tags'] = [os.environ.get('TAG') or ('test-zaproszenia' if TRYB == 'test' else 'zaproszenie-01-12')]
     if os.environ.get('ODPOWIEDZ_NA'): body['replyTo'] = {'email': os.environ['ODPOWIEDZ_NA']}
     req = urllib.request.Request(os.environ.get('BREVO_URL', 'https://api.brevo.com/v3/smtp/email'), data=json.dumps(body).encode(), method='POST',
                                  headers={'api-key': KLUCZ, 'Content-Type': 'application/json', 'Accept': 'application/json'})
