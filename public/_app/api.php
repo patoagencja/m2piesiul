@@ -571,6 +571,7 @@ function admin_page(): void {
                        'email' => $a['email'] ?? '', 'potw' => implode(', ', $a['email_potwierdzenia'] ?? []), 'kiedy' => $a['utworzone'] ?? ''];
         }
         usort($rows, fn($x, $y) => strcmp($y['kiedy'], $x['kiedy']));
+        if (isset($_GET['raport'])) { invite_report_csv(); }
         if (isset($_GET['szablon'])) {
             header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="wyniki-szablon.csv"');
             $f = fopen('php://output', 'w'); fwrite($f, "\xEF\xBB\xBF"); fputcsv($f, ['Miasto', 'Kino', 'Grupa', 'Widzowie', 'Seanse'], ';');
@@ -604,7 +605,7 @@ function admin_page(): void {
            . '<div class="st"><b>' . $cnt['czeka'] . '</b><span>czeka na kliknięcie linku</span></div>';
         foreach ($grp as $g => $n) { echo '<div class="st"><b>' . $n . '</b><span>grupa ' . $g . ' (na liście ' . $inGroup[$g] . ')</span></div>'; }
         echo '<div class="st"><b>' . $out . '</b><span>spoza listy' . ($todo ? ', <strong style="color:#9A3A06">' . $todo . ' do sprawdzenia</strong>' : '') . '</span></div></div>';
-        echo admin_results_html($self, $csrf) . '<h2 style="margin:28px 0 6px">Zgłoszone kina</h2>';
+        echo invite_report_html($self, $csrf) . admin_results_html($self, $csrf) . '<h2 style="margin:28px 0 6px">Zgłoszone kina</h2>';
         echo '<div class="box tools"><input id="q" type="search" placeholder="Szukaj kina, miasta, e-maila" aria-label="Szukaj" style="flex:1;min-width:200px">'
            . '<select id="fs" aria-label="Stan"><option value="">Wszystkie</option><option value="potwierdzone">Potwierdzone</option><option value="czeka">Czeka na link</option><option value="wygasło">Wygasło</option><option value="spoza">Spoza listy</option><option value="dosprawdzenia">Do sprawdzenia</option></select>'
            . '<a class="btn pri" href="' . $h($self) . '?csv=1">Pobierz do Excela (CSV)</a></div>';
@@ -643,7 +644,7 @@ function brevo_key(): string {
 function brevo_send(array $payload): bool {
     if (brevo_key() === '' || !function_exists('curl_init')) { return false; }
     $payload += ['sender' => ['name' => 'Konkurs Piesiul · M2 Films', 'email' => MAIL_FROM]];
-    $ch = curl_init(getenv('PIESIUL_BREVO_URL') ?: 'https://api.brevo.com/v3/smtp/email');
+    $ch = curl_init((getenv('PIESIUL_BREVO_API') ?: 'https://api.brevo.com/v3') . '/smtp/email');
     curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30,
         CURLOPT_HTTPHEADER => ['api-key: ' . brevo_key(), 'Content-Type: application/json', 'Accept: application/json'],
         CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE)]);
@@ -829,6 +830,100 @@ function admin_results_html(string $self, string $csrf): string {
         $o .= '<div class="box"><h3 style="margin:0 0 8px">Mail do zgłoszonych kin</h3><form method="post" action="' . $h($self) . '" style="display:flex;flex-direction:column;gap:8px" onsubmit="return confirm(\'Wysłać mail do wszystkich potwierdzonych kin?\')">' . $hid . '<input type="hidden" name="akcja" value="maile-wyslij">'
             . '<input name="temat" value="Nowe wyniki konkursu GRAJ Z M2 FILMS" aria-label="Temat"><textarea name="tekst" rows="3" placeholder="Dodatkowy tekst na początku maila (opcjonalnie, np. ogłoszenie zwycięzców)" style="font:inherit;border:1.5px solid #D6D3D1;border-radius:10px;padding:10px"></textarea>'
             . '<p class="mut" style="margin:0;font-size:13px">Każde kino dostaje swój wynik (wzrost i miejsce albo ile brakuje do progu) i link do panelu.' . (brevo_key() !== '' ? ' Wysyłka przez Brevo.' : ' Wysyłka z serwera (Brevo nie jest podpięte).') . '</p><button class="pri" type="submit" style="align-self:flex-start">Wyślij maile</button></form></div>';
+    }
+    return $o;
+}
+
+// ---------- raport wysyłki zaproszeń: zdarzenia z Brevo (otwarcia, kliknięcia, odbicia) zestawione ze zgłoszeniami ----------
+const RAPORT_TAG = 'zaproszenie-01-12';
+function brevo_get(string $path, array $q): ?array {
+    if (brevo_key() === '' || !function_exists('curl_init')) { return null; }
+    $ch = curl_init((getenv('PIESIUL_BREVO_API') ?: 'https://api.brevo.com/v3') . $path . '?' . http_build_query($q));
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30, CURLOPT_HTTPHEADER => ['api-key: ' . brevo_key(), 'Accept: application/json']]);
+    $r = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    if ($code < 200 || $code >= 300) { error_log('piesiul brevo GET ' . $code . ' ' . substr((string)$r, 0, 300)); return null; }
+    return json_decode((string)$r, true) ?: [];
+}
+/** email => [event => first date] for the invitation tag; cached for 10 minutes */
+function invite_events(bool $fresh = false): ?array {
+    $c = store_read('raport-brevo');
+    if (!$fresh && $c && ($c['kiedy'] ?? 0) > time() - 600) { return $c; }
+    @set_time_limit(180);
+    $ev = [];
+    foreach (['delivered', 'opened', 'loadedByProxy', 'clicks', 'hardBounces', 'softBounces', 'blocked', 'spam'] as $type) {
+        for ($off = 0; $off < 50000; $off += 2500) {
+            $r = brevo_get('/smtp/statistics/events', ['tags' => RAPORT_TAG, 'event' => $type, 'limit' => 2500, 'offset' => $off, 'startDate' => '2026-12-01', 'endDate' => date('Y-m-d'), 'sort' => 'asc']);
+            if ($r === null) { return $c ?: null; }
+            $list = $r['events'] ?? [];
+            foreach ($list as $e) {
+                $m = mb_strtolower((string)($e['email'] ?? ''));
+                if ($m !== '' && !isset($ev[$m][$type])) { $ev[$m][$type] = (string)($e['date'] ?? ''); }
+            }
+            if (count($list) < 2500) { break; }
+        }
+    }
+    $c = ['kiedy' => time(), 'zdarzenia' => $ev];
+    store_tx('raport-brevo', function (&$d) use ($c) { $d = $c; return true; });
+    return $c;
+}
+/** one row per cinema on M2's list: what happened to the invitation and whether it registered */
+function invite_report(array $events): array {
+    $f = __DIR__ . '/kina-emaile.json';
+    $mails = is_file($f) ? (json_decode((string)file_get_contents($f), true) ?: []) : [];
+    $konta = store_read('konta'); $rows = [];
+    foreach (kina() as $city => $list) {
+        foreach ($list as $row) {
+            $k = cinema_key($city, $row[0]); $em = $mails[$k] ?? [];
+            $has = function (string $t) use ($em, $events) { foreach ($em as $m) { if (!empty($events[mb_strtolower($m)][$t])) { return true; } } return false; };
+            $opened = $has('opened') || $has('clicks'); $proxy = $has('loadedByProxy'); $clicked = $has('clicks');
+            $bounce = $has('hardBounces') ? 'twarde' : ($has('softBounces') && !$has('delivered') ? 'miękkie' : ($has('blocked') ? 'zablokowany' : ''));
+            $a = $konta[$k] ?? null;
+            $stan = !$a ? 'brak zgłoszenia' : (!empty($a['aktywne']) ? 'potwierdzone' : ((($a['potwierdzenie']['do'] ?? 0) < time()) ? 'link wygasł' : 'czeka na link'));
+            $rows[] = ['kino' => $row[0], 'miasto' => $city, 'grupa' => $row[1], 'emaile' => implode(', ', $em), 'doreczony' => $has('delivered'),
+                       'otwarty' => $opened, 'apple' => !$opened && $proxy, 'klik' => $clicked, 'odbicie' => $bounce, 'stan' => $stan];
+        }
+    }
+    return $rows;
+}
+function invite_report_csv(): void {
+    $c = invite_events(); $rows = invite_report($c['zdarzenia'] ?? []);
+    header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="raport-zaproszenia-' . date('Y-m-d-Hi') . '.csv"'); header('Cache-Control: no-store');
+    $f = fopen('php://output', 'w'); fwrite($f, "\xEF\xBB\xBF");
+    fputcsv($f, ['Kino', 'Miasto', 'Grupa', 'Adresy z listy M2', 'Doręczony', 'Otworzył', 'Kliknął', 'Odbity adres', 'Zgłoszenie'], ';');
+    foreach ($rows as $r) { fputcsv($f, [$r['kino'], $r['miasto'], $r['grupa'], $r['emaile'], $r['doreczony'] ? 'tak' : 'nie', $r['otwarty'] ? 'tak' : ($r['apple'] ? 'możliwe (Apple)' : 'nie'), $r['klik'] ? 'tak' : 'nie', $r['odbicie'], $r['stan']], ';'); }
+    exit;
+}
+function invite_report_html(string $self, string $csrf): string {
+    $h = 'htmlspecialchars';
+    $o = '<h2 style="margin:28px 0 6px">Raport zaproszeń z 1.12</h2>';
+    if (brevo_key() === '') { return $o . '<div class="box mut">Brevo nie jest podpięte, raport niedostępny.</div>'; }
+    $c = invite_events(isset($_GET['odswiez']));
+    if (!$c) { return $o . '<div class="box err">Nie udało się pobrać danych z Brevo. Spróbuj za chwilę.</div>'; }
+    $rows = invite_report($c['zdarzenia'] ?? []);
+    $cnt = fn($fn) => count(array_filter($rows, $fn));
+    $notReg = fn($r) => in_array($r['stan'], ['brak zgłoszenia', 'link wygasł'], true);
+    $hot = array_values(array_filter($rows, fn($r) => $r['otwarty'] && $notReg($r)));
+    usort($hot, fn($a, $b) => $b['klik'] <=> $a['klik'] ?: strcmp($a['miasto'], $b['miasto']));
+    $o .= '<div class="stats">'
+        . '<div class="st"><b>' . count($rows) . '</b><span>kin na liście M2</span></div>'
+        . '<div class="st"><b>' . $cnt(fn($r) => $r['doreczony']) . '</b><span>doręczono</span></div>'
+        . '<div class="st"><b>' . $cnt(fn($r) => $r['otwarty']) . '</b><span>otworzyło maila</span></div>'
+        . '<div class="st"><b>' . $cnt(fn($r) => $r['klik']) . '</b><span>kliknęło link</span></div>'
+        . '<div class="st"><b>' . $cnt(fn($r) => $r['stan'] !== 'brak zgłoszenia') . '</b><span>zgłosiło się</span></div>'
+        . '<div class="st"><b style="color:#C2410C">' . count($hot) . '</b><span>otworzyło, ale się nie zgłosiło</span></div>'
+        . '<div class="st"><b>' . $cnt(fn($r) => $r['odbicie'] !== '') . '</b><span>odbite adresy</span></div></div>';
+    $o .= '<div class="box tools" style="justify-content:space-between"><span class="mut">Dane z Brevo z ' . date('d.m.Y H:i', (int)$c['kiedy']) . ' (odświeżane co 10 min). „Otworzyło” liczy tylko pewne otwarcia; Apple Mail otwiera maile automatycznie, takie kina są osobno w pliku.</span>'
+        . '<span class="tools"><a class="btn" href="' . $h($self) . '?odswiez=1">Odśwież teraz</a><a class="btn pri" href="' . $h($self) . '?raport=1">Pełny raport do Excela (CSV)</a></span></div>';
+    $o .= '<div class="tw"><table><thead><tr><th>Otworzyło, nie zgłosiło się</th><th>Miasto</th><th>Grupa</th><th>Adres z listy M2</th><th>Kliknęło link</th><th>Status</th></tr></thead><tbody>';
+    if (!$hot) { $o .= '<tr><td colspan="6" class="mut">Brak takich kin.</td></tr>'; }
+    foreach ($hot as $r) {
+        $o .= '<tr><td><b>' . $h($r['kino']) . '</b></td><td>' . $h($r['miasto']) . '</td><td>' . $h($r['grupa']) . '</td><td>' . $h($r['emaile']) . '</td><td>' . ($r['klik'] ? '<span class="tag out">tak</span>' : 'nie') . '</td><td>' . $h($r['stan']) . '</td></tr>';
+    }
+    $bounced = array_values(array_filter($rows, fn($r) => $r['odbicie'] !== ''));
+    $o .= '</tbody></table></div>';
+    if ($bounced) {
+        $o .= '<details class="box"><summary style="cursor:pointer;font-weight:700">Odbite adresy (' . count($bounced) . '): do poprawienia na liście M2</summary><ul style="margin:10px 0 0">'
+            . implode('', array_map(fn($r) => '<li>' . $h($r['kino'] . ' (' . $r['miasto'] . '): ' . $r['emaile'] . ', ' . $r['odbicie']) . '</li>', $bounced)) . '</ul></details>';
     }
     return $o;
 }
