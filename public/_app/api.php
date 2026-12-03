@@ -516,6 +516,17 @@ function admin_page(): void {
     $self = app_base() . 'panel-m2';
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
     try {
+        // dla wysyłki przypomnień z GitHub Actions (nie dla klienta): które kina już się zgłosiły; bez e-maili
+        if (isset($_GET['zgloszone'])) {
+            $want = brevo_key() !== '' ? hash_hmac('sha256', 'zgloszone', brevo_key()) : '';
+            if ($want === '' || !hash_equals($want, s($_SERVER['HTTP_X_PIESIUL_KLUCZ'] ?? ''))) { http_response_code(403); exit; }
+            $out = [];
+            foreach (store_read('konta') as $a) {
+                if (!empty($a['aktywne']) || ($a['potwierdzenie']['do'] ?? 0) > time()) { $out[] = [$a['miasto'], $a['kino']]; }
+            }
+            header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
+            echo json_encode(['zgloszone' => $out], JSON_UNESCAPED_UNICODE); exit;
+        }
         // logowanie
         if (!admin_ok()) {
             $err = '';
@@ -927,3 +938,4 @@ function invite_report_html(string $self, string $csrf): string {
     }
     return $o;
 }
+

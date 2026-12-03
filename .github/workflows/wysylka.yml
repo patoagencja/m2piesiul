@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tryb:
-        description: 'test = tylko adresy testowe, wszystkie = kina z listy M2'
+        description: 'test = adresy testowe; wszystkie = kina z listy M2; przypomnienie-podglad = tylko policz; przypomnienie = do kin, które nie otworzyły i się nie zgłosiły'
         type: choice
-        options: [test, wszystkie]
+        options: [test, wszystkie, przypomnienie-podglad, przypomnienie]
         default: test
       adresy_testowe:
         description: 'Adresy do testu (po przecinku)'
