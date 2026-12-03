@@ -583,6 +583,8 @@ function admin_page(): void {
         }
         usort($rows, fn($x, $y) => strcmp($y['kiedy'], $x['kiedy']));
         if (isset($_GET['raport'])) { invite_report_csv(); }
+        if (isset($_GET['mail'])) { invite_mail_page(s($_GET['mail'])); }
+        if (isset($_GET['odbite'])) { bounced_csv(); }
         if (isset($_GET['szablon'])) {
             header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="wyniki-szablon.csv"');
             $f = fopen('php://output', 'w'); fwrite($f, "\xEF\xBB\xBF"); fputcsv($f, ['Miasto', 'Kino', 'Grupa', 'Widzowie', 'Seanse'], ';');
@@ -891,7 +893,7 @@ function invite_report(array $events): array {
             $a = $konta[$k] ?? null;
             $stan = !$a ? 'brak zgłoszenia' : (!empty($a['aktywne']) ? 'potwierdzone' : ((($a['potwierdzenie']['do'] ?? 0) < time()) ? 'link wygasł' : 'czeka na link'));
             $rows[] = ['kino' => $row[0], 'miasto' => $city, 'grupa' => $row[1], 'emaile' => implode(', ', $em), 'doreczony' => $has('delivered'),
-                       'otwarty' => $opened, 'apple' => !$opened && $proxy, 'klik' => $clicked, 'odbicie' => $bounce, 'stan' => $stan];
+                       'otwarty' => $opened, 'apple' => !$opened && $proxy, 'klik' => $clicked, 'odbicie' => $bounce, 'stan' => $stan, 'kod' => invite_codes()[$k] ?? ''];
         }
     }
     return $rows;
@@ -933,9 +935,50 @@ function invite_report_html(string $self, string $csrf): string {
     $bounced = array_values(array_filter($rows, fn($r) => $r['odbicie'] !== ''));
     $o .= '</tbody></table></div>';
     if ($bounced) {
-        $o .= '<details class="box"><summary style="cursor:pointer;font-weight:700">Odbite adresy (' . count($bounced) . '): do poprawienia na liście M2</summary><ul style="margin:10px 0 0">'
-            . implode('', array_map(fn($r) => '<li>' . $h($r['kino'] . ' (' . $r['miasto'] . '): ' . $r['emaile'] . ', ' . $r['odbicie']) . '</li>', $bounced)) . '</ul></details>';
+        $o .= '<details class="box" open><summary style="cursor:pointer;font-weight:700">Odbite adresy (' . count($bounced) . '): do poprawienia na liście M2</summary>'
+            . '<p style="margin:10px 0"><a class="btn pri" href="' . $h($self) . '?odbite=1">Pobierz odbite adresy do Excela (CSV)</a></p>'
+            . '<p class="mut" style="margin:8px 0 10px">Każde kino ma własny link do formularza. „Pobierz .eml” otwiera w Outlooku gotowy szkic maila (temat i treść), wystarczy wpisać adres. „Podgląd maila” pokazuje maila w przeglądarce do skopiowania (Ctrl+A, Ctrl+C) i wklejenia w nową wiadomość.</p>'
+            . '<div class="tw"><table><thead><tr><th>Kino</th><th>Odbity adres z listy M2</th><th>Indywidualny link</th><th>Mail</th></tr></thead><tbody>'
+            . implode('', array_map(fn($r) => '<tr><td><b>' . $h($r['kino']) . '</b><br><span class="mut">' . $h($r['miasto'] . ', grupa ' . $r['grupa']) . '</span></td><td>' . $h($r['emaile']) . '<br><span class="mut">' . $h($r['odbicie']) . '</span></td>'
+                . ($r['kod'] !== '' ? '<td><code style="font-size:12px">' . $h(SITE . '/?kino=' . $r['kod']) . '</code><br><button type="button" onclick="navigator.clipboard.writeText(\'' . $h(SITE . '/?kino=' . $r['kod']) . '\');this.textContent=\'Skopiowano\'">Kopiuj link</button></td>'
+                  . '<td style="white-space:nowrap"><a class="btn" href="' . $h($self) . '?mail=' . $h($r['kod']) . '" target="_blank" rel="noopener">Podgląd maila</a> <a class="btn" href="' . $h($self) . '?mail=' . $h($r['kod']) . '&amp;eml=1">Pobierz .eml</a></td>'
+                  : '<td colspan="2" class="mut">brak linku</td>') . '</tr>', $bounced)) . '</tbody></table></div></details>';
     }
     return $o;
 }
 
+// ---------- pojedyncze zaproszenie dla kina (dla M2 do ręcznej wysyłki z własnej skrzynki) ----------
+function invite_codes(): array {
+    static $k = null;
+    if ($k !== null) { return $k; }
+    $js = (string)@file_get_contents(__DIR__ . '/../assets/kina.js'); $k = [];
+    $i = strpos($js, 'window.KINA_KODY = ');
+    if ($i !== false) { $j = json_decode(rtrim(trim(substr($js, $i + 19)), ';'), true) ?: []; foreach ($j as $code => $cn) { $k[cinema_key($cn[0], $cn[1])] = $code; } }
+    return $k;
+}
+function invite_mail_page(string $code): void {
+    $key = array_search($code, invite_codes(), true);
+    $tpl = (string)@file_get_contents(__DIR__ . '/zaproszenie.html');
+    if ($key === false || $tpl === '') { http_response_code(404); exit('Nie ma takiego kina albo szablonu.'); }
+    $name = '';
+    foreach (kina() as $city => $list) { foreach ($list as $row) { if (cinema_key($city, $row[0]) === $key) { $name = $row[0]; } } }
+    $link = SITE . '/?kino=' . $code;
+    $html = str_replace(['{{ params.LINK }}', '{{ params.KINO }}'], [htmlspecialchars($link), htmlspecialchars($name)], $tpl);
+    header('Cache-Control: no-store'); header('X-Robots-Tag: noindex, nofollow');
+    if (isset($_GET['eml'])) {
+        $file = 'zaproszenie-' . preg_replace('/[^a-z0-9]+/', '-', strtolower(iconv('UTF-8', 'ASCII//TRANSLIT', $name) ?: 'kino')) . '.eml';
+        header('Content-Type: message/rfc822'); header('Content-Disposition: attachment; filename="' . trim($file, '-') . '"');
+        echo "X-Unsent: 1\r\nTo: \r\nSubject: =?UTF-8?B?" . base64_encode('Konkurs GRAJ Z M2 FILMS: zgłoście swoje kino') . "?=\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($html));
+        exit;
+    }
+    header('Content-Type: text/html; charset=utf-8');
+    echo $html; exit;
+}
+function bounced_csv(): void {
+    $c = invite_events(); $rows = array_values(array_filter(invite_report($c['zdarzenia'] ?? []), fn($r) => $r['odbicie'] !== ''));
+    header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="odbite-adresy-' . date('Y-m-d') . '.csv"'); header('Cache-Control: no-store');
+    $f = fopen('php://output', 'w'); fwrite($f, "\xEF\xBB\xBF");
+    fputcsv($f, ['Kino', 'Miasto', 'Grupa', 'Odbity adres (z listy M2)', 'Rodzaj odbicia', 'Indywidualny link kina', 'Zgłoszenie'], ';');
+    foreach ($rows as $r) { fputcsv($f, [$r['kino'], $r['miasto'], $r['grupa'], $r['emaile'], $r['odbicie'], $r['kod'] !== '' ? SITE . '/?kino=' . $r['kod'] : '', $r['stan']], ';'); }
+    exit;
+}
