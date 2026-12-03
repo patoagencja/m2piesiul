@@ -102,6 +102,17 @@ function m2_emails(string $city, string $name): array {
     if ($m === null) { $f = __DIR__ . '/kina-emaile.json'; $m = is_file($f) ? (json_decode((string)file_get_contents($f), true) ?: []) : []; }
     return array_values(array_filter($m[cinema_key($city, $name)] ?? [], fn($e) => is_string($e) && filter_var($e, FILTER_VALIDATE_EMAIL)));
 }
+/** addresses Brevo reported as dead for the contest mails (hard bounce, block, or soft bounce never delivered); cache only */
+function bounced_set(): array {
+    static $b = null;
+    if ($b !== null) { return $b; }
+    $b = [];
+    try { $ev = store_read('raport-brevo')['zdarzenia'] ?? []; } catch (Throwable $e) { $ev = []; }
+    foreach ($ev as $m => $e) {
+        if (!empty($e['hardBounces']) || !empty($e['blocked']) || (!empty($e['softBounces']) && empty($e['delivered']))) { $b[$m] = true; }
+    }
+    return $b;
+}
 function mask_email(string $e): string {
     [$u, $d] = explode('@', $e, 2) + [1 => ''];
     return mb_substr($u, 0, 2) . str_repeat('•', max(2, min(6, mb_strlen($u) - 2))) . '@' . $d;
@@ -334,7 +345,7 @@ function api_action(string $action): void {
             if (limit_hit('rej|' . ip_id(), 10, 3600, true)) { fail('Za dużo zgłoszeń z tej sieci. Spróbuj za godzinę.', 429); }
             $key = cinema_key($city, $name);
             // option A: a cinema from M2's list confirms from the address M2 has for it; others from the typed address
-            $to = $outside ? [] : m2_emails($city, $name);
+            $to = $outside ? [] : array_values(array_filter(m2_emails($city, $name), fn($m) => !isset(bounced_set()[mb_strtolower($m)])));
             $fromList = (bool)$to;
             if (!$to) { $to = [$email]; }
             [$tok, $tokHash] = new_token();
@@ -345,7 +356,8 @@ function api_action(string $action): void {
             $res = store_tx('konta', function (&$d) use ($key, $acc) {
                 $old = $d[$key] ?? null;
                 // an unconfirmed claim older than the confirm window can be taken over; an active account cannot
-                if ($old && (!empty($old['aktywne']) || ($old['potwierdzenie']['do'] ?? 0) > time())) { return false; }
+                $deadLink = $old && empty($old['aktywne']) && !empty($old['email_potwierdzenia']) && !array_filter($old['email_potwierdzenia'], fn($m) => !isset(bounced_set()[mb_strtolower($m)]));
+                if ($old && !$deadLink && (!empty($old['aktywne']) || ($old['potwierdzenie']['do'] ?? 0) > time())) { return false; }
                 $d[$key] = $acc; return true;
             });
             if (!$res) { fail('To kino ma już konto albo czeka na potwierdzenie. Zaloguj się albo ustaw nowe hasło.', 409, ['pola' => ['kino' => 'To kino ma już konto.']]); }
@@ -570,6 +582,7 @@ function admin_page(): void {
             }
             header('Location: ' . $self . '?ok=' . rawurlencode($res ? $msg : 'Nie udało się (odśwież stronę).'), true, 303); exit;
         }
+        if (brevo_key() !== '') { invite_events(isset($_GET['odswiez'])); }   // najpierw dane z Brevo, żeby lista zgłoszeń znała odbite adresy
         $konta = store_read('konta');
         unset($konta[cinema_key(DEMO['miasto'], DEMO['kino'])]);
         $rows = [];
@@ -579,7 +592,7 @@ function admin_page(): void {
             else { $stan = $active ? 'potwierdzone' : 'czeka'; }
             $rows[] = ['klucz' => $k, 'kino' => $a['kino'], 'miasto' => $a['miasto'], 'grupa' => $a['grupa'], 'stan' => $stan,
                        'spoza' => !empty($a['spoza_listy']) || !empty($a['miasto_spoza_listy']), 'sprawdzone' => !empty($a['sprawdzone']),
-                       'email' => $a['email'] ?? '', 'potw' => implode(', ', $a['email_potwierdzenia'] ?? []), 'kiedy' => $a['utworzone'] ?? ''];
+                       'email' => $a['email'] ?? '', 'potw' => implode(', ', $a['email_potwierdzenia'] ?? []), 'odbity' => empty($a['aktywne']) && !empty($a['email_potwierdzenia']) && (bool)array_filter($a['email_potwierdzenia'], fn($m) => isset(bounced_set()[mb_strtolower($m)])), 'kiedy' => $a['utworzone'] ?? ''];
         }
         usort($rows, fn($x, $y) => strcmp($y['kiedy'], $x['kiedy']));
         if (isset($_GET['raport'])) { invite_report_csv(); }
@@ -620,13 +633,14 @@ function admin_page(): void {
         echo '<div class="st"><b>' . $out . '</b><span>spoza listy' . ($todo ? ', <strong style="color:#9A3A06">' . $todo . ' do sprawdzenia</strong>' : '') . '</span></div></div>';
         echo invite_report_html($self, $csrf) . admin_results_html($self, $csrf) . '<h2 style="margin:28px 0 6px">Zgłoszone kina</h2>';
         echo '<div class="box tools"><input id="q" type="search" placeholder="Szukaj kina, miasta, e-maila" aria-label="Szukaj" style="flex:1;min-width:200px">'
-           . '<select id="fs" aria-label="Stan"><option value="">Wszystkie</option><option value="potwierdzone">Potwierdzone</option><option value="czeka">Czeka na link</option><option value="wygasło">Wygasło</option><option value="spoza">Spoza listy</option><option value="dosprawdzenia">Do sprawdzenia</option></select>'
+           . '<select id="fs" aria-label="Stan"><option value="">Wszystkie</option><option value="potwierdzone">Potwierdzone</option><option value="czeka">Czeka na link</option><option value="wygasło">Wygasło</option><option value="spoza">Spoza listy</option><option value="dosprawdzenia">Do sprawdzenia</option><option value="odbity">Link na odbity adres</option></select>'
            . '<a class="btn pri" href="' . $h($self) . '?csv=1">Pobierz do Excela (CSV)</a></div>';
         echo '<div class="tw"><table><thead><tr><th>Kino</th><th>Miasto</th><th>Grupa</th><th>Stan</th><th>E-mail kontaktowy</th><th>Zgłoszone</th><th>Spoza listy M2</th></tr></thead><tbody>';
         if (!$rows) { echo '<tr><td colspan="7" class="mut">Jeszcze nie ma zgłoszeń.</td></tr>'; }
         foreach ($rows as $r) {
             $tag = ['potwierdzone' => '<span class="tag ok">potwierdzone</span>', 'czeka' => '<span class="tag wait">czeka na link</span>', 'wygasło' => '<span class="tag">link wygasł</span>'][$r['stan']];
-            $flt = $r['stan'] . ($r['spoza'] ? ' spoza' . ($r['sprawdzone'] ? '' : ' dosprawdzenia') : '');
+            $flt = $r['stan'] . ($r['spoza'] ? ' spoza' . ($r['sprawdzone'] ? '' : ' dosprawdzenia') : '') . ($r['odbity'] ? ' odbity' : '');
+            if ($r['odbity']) { $tag .= '<br><span class="tag out" title="Link potwierdzający poszedł na adres, który się odbił. Kino może zgłosić się ponownie, link pójdzie wtedy na adres z formularza.">link na odbity adres</span>'; }
             $hid = '<input type="hidden" name="csrf" value="' . $csrf . '"><input type="hidden" name="klucz" value="' . $h($r['klucz']) . '">';
             $act = '';
             if ($r['spoza']) {
