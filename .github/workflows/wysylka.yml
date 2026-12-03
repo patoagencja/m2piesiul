@@ -4,12 +4,17 @@ name: Wysyłka zaproszeń do kin
 # Najpierw tryb „test” na własny adres, potem „wszystkie” z potwierdzeniem WYSYŁAM.
 # Sekrety: BREVO_KLUCZ (klucz API Brevo), EMAILE_KLUCZ (odszyfrowanie listy adresów).
 on:
+  # przypomnienia wg harmonogramu M2 o ~10:00 czasu polskiego (09:07 UTC); daty i tematy są w wysylka/wyslij.py, w inne dni skrypt nic nie robi
+  schedule:
+    - cron: '7 9 10,17,22 12 *'
+    - cron: '7 9 7,21 1 *'
+    - cron: '7 9 4,18 2 *'
   workflow_dispatch:
     inputs:
       tryb:
         description: 'test = adresy testowe; wszystkie = kina z listy M2; przypomnienie-podglad = tylko policz; przypomnienie = do kin, które nie otworzyły i się nie zgłosiły'
         type: choice
-        options: [test, wszystkie, przypomnienie-podglad, przypomnienie]
+        options: [test, wszystkie, przypomnienie-podglad, przypomnienie, harmonogram]
         default: test
       adresy_testowe:
         description: 'Adresy do testu (po przecinku)'
@@ -44,11 +49,13 @@ jobs:
         run: |
           [ -n "$K" ] || { echo "::error::Brak sekretu EMAILE_KLUCZ"; exit 1; }
           [ -n "$B" ] || { echo "::error::Brak sekretu BREVO_KLUCZ"; exit 1; }
-          printf '%s' "$K" > /tmp/k && openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in dane/zaproszenia.csv.enc -out zaproszenia.csv -pass file:/tmp/k; rm -f /tmp/k
+          printf '%s' "$K" > /tmp/k && openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in dane/zaproszenia.csv.enc -out zaproszenia.csv -pass file:/tmp/k
+          if [ -f dane/wykluczone.txt.enc ]; then openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in dane/wykluczone.txt.enc -out wykluczone.txt -pass file:/tmp/k; fi
+          rm -f /tmp/k
       - name: Wyślij przez Brevo
         env:
           BREVO_KLUCZ: ${{ secrets.BREVO_KLUCZ }}
-          TRYB: ${{ inputs.tryb }}
+          TRYB: ${{ github.event_name == 'schedule' && 'harmonogram' || inputs.tryb }}
           ADRESY_TESTOWE: ${{ inputs.adresy_testowe }}
           POTWIERDZENIE: ${{ inputs.potwierdzenie }}
           TEMAT: ${{ inputs.temat }}
@@ -57,4 +64,4 @@ jobs:
         run: python3 wysylka/wyslij.py
       - name: Sprzątanie
         if: always()
-        run: rm -f zaproszenia.csv
+        run: rm -f zaproszenia.csv wykluczone.txt

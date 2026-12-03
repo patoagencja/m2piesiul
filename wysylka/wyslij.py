@@ -14,7 +14,7 @@ print(f'Lista: {len(rows)} adresów')
 
 def brevo(versions):
     body = {'sender': NADAWCA, 'subject': TEMAT, 'htmlContent': html, 'messageVersions': versions}
-    body['tags'] = [os.environ.get('TAG') or {'test': 'test-zaproszenia', 'przypomnienie': 'przypomnienie-' + time.strftime('%Y-%m-%d')}.get(TRYB, 'zaproszenie-01-12')]
+    body['tags'] = [os.environ.get('TAG') or {'test': 'test-zaproszenia'}.get(TRYB, 'zaproszenie-01-12')]
     if os.environ.get('ODPOWIEDZ_NA'): body['replyTo'] = {'email': os.environ['ODPOWIEDZ_NA']}
     req = urllib.request.Request(os.environ.get('BREVO_URL', 'https://api.brevo.com/v3/smtp/email'), data=json.dumps(body).encode(), method='POST',
                                  headers={'api-key': KLUCZ, 'Content-Type': 'application/json', 'Accept': 'application/json'})
@@ -30,13 +30,15 @@ def brevo(versions):
         time.sleep(15 * (proba + 1))
     return None
 
-def brevo_events(event):
-    """adresy (małe litery) ze zdarzeniem z wysyłki zaproszeń 1.12"""
+def brevo_events(event, tag=None):
+    """adresy (małe litery), przy których Brevo zapisał zdarzenie; tag=None: wszystkie maile konkursu (zaproszenia, przypomnienia, potwierdzenia)"""
     out, off = set(), 0
     base = os.environ.get('BREVO_API', 'https://api.brevo.com/v3')
+    od = max(time.strftime('%Y-%m-%d', time.gmtime(time.time() - 89 * 86400)), '2026-12-01')   # Brevo trzyma zdarzenia ograniczony czas
     while True:
-        q = urllib.parse.urlencode({'tags': 'zaproszenie-01-12', 'event': event, 'limit': 2500, 'offset': off, 'startDate': '2026-12-01', 'endDate': time.strftime('%Y-%m-%d')})
-        req = urllib.request.Request(base + '/smtp/statistics/events?' + q, headers={'api-key': KLUCZ, 'Accept': 'application/json'})
+        q = {'event': event, 'limit': 2500, 'offset': off, 'startDate': od, 'endDate': time.strftime('%Y-%m-%d')}
+        if tag: q['tags'] = tag
+        req = urllib.request.Request(base + '/smtp/statistics/events?' + urllib.parse.urlencode(q), headers={'api-key': KLUCZ, 'Accept': 'application/json'})
         with urllib.request.urlopen(req, timeout=60) as r: ev = json.load(r).get('events', [])
         out |= {e['email'].lower() for e in ev if e.get('email')}
         if len(ev) < 2500: return out
@@ -54,29 +56,50 @@ def zgloszone():
             print('Strona nie odpowiada:', e); time.sleep(15 * (n + 1))
     sys.exit('Nie udało się pobrać listy zgłoszonych kin ze strony, przypomnienie NIE wysłane')
 
+# harmonogram uzgodniony z M2 (3.12): data -> temat; wysyłka o 10:00 z GitHub Actions (schedule)
+HARMONOGRAM = {
+    '2026-12-10': 'Wygraj ekspres do kawy dla swojego kina z M2 Films',
+    '2026-12-17': 'Grajcie PIESIULA i zawalczcie o ekspres do kawy',
+    '2026-12-22': 'Świąteczny prezent dla Waszego kina? Ekspres od M2 Films',
+    '2027-01-07': 'PIESIUL już jutro w kinach! Zgłoś kino do konkursu',
+    '2027-01-21': 'Ferie z PIESIULEM: jeszcze możesz wygrać ekspres do kawy',
+    '2027-02-04': 'Ranking rusza, dołącz do konkursu GRAJ Z M2 FILMS',
+    '2027-02-18': 'Ostatnia szansa: zgłoszenia do 27 lutego',
+}
+os.environ['TZ'] = 'Europe/Warsaw'; time.tzset()
+DZIS = os.environ.get('DZIS_TEST') or time.strftime('%Y-%m-%d')   # DZIS_TEST tylko do testów lokalnych
+if TRYB == 'harmonogram':
+    if DZIS not in HARMONOGRAM: print(f'{DZIS}: nie ma dziś przypomnienia w harmonogramie.'); sys.exit(0)
+    TRYB, TEMAT = 'przypomnienie', HARMONOGRAM[DZIS]
+    os.environ['POTWIERDZENIE'] = 'WYSYŁAM'
+    print(f'Harmonogram {DZIS}: przypomnienie, temat „{TEMAT}”')
+
 if TRYB in ('przypomnienie', 'przypomnienie-podglad'):
-    # przypomnienie ma własny temat (zatwierdzony 3.12); temat zaproszenia z formularza jest podmieniany
-    if TEMAT == 'Konkurs GRAJ Z M2 FILMS: zgłoście swoje kino': TEMAT = 'Wygraj ekspres do kawy dla swojego kina z M2 Films'
-    # tylko kina, które nie otworzyły ani nie kliknęły zaproszenia i jeszcze się nie zgłosiły; bez odbitych adresów
-    seen = brevo_events('opened') | brevo_events('clicks')
-    bad = brevo_events('hardBounces') | brevo_events('blocked') | brevo_events('spam')
+    if TEMAT == 'Konkurs GRAJ Z M2 FILMS: zgłoście swoje kino': TEMAT = HARMONOGRAM.get(DZIS, 'Wygraj ekspres do kawy dla swojego kina z M2 Films')
+    TAG = 'przypomnienie-' + DZIS; os.environ['TAG'] = TAG
+    # do wszystkich kin z listy M2, które jeszcze się nie zgłosiły; bez odbitych, zablokowanych, spamu i osób, które odpisały NIE
+    bad = brevo_events('hardBounces') | brevo_events('blocked') | brevo_events('spam') | brevo_events('unsubscribed')
+    wyk = set()
+    if os.path.exists('wykluczone.txt'):
+        wyk = {l.strip().lower() for l in open('wykluczone.txt', encoding='utf-8') if '@' in l}
     reg = zgloszone()
     kina = {}
     for r in rows: kina.setdefault((r['MIASTO'], r['KINO']), []).append(r)
-    cel = []
-    for key, rr in kina.items():
-        if key in reg or any(r['EMAIL'].lower() in seen for r in rr): continue
-        cel += [r for r in rr if r['EMAIL'].lower() not in bad]
-    print(f'Otworzyło/kliknęło: {len(seen)} adresów, odbite/zablokowane: {len(bad)}, zgłoszone kina: {len(reg)}')
+    cel = [r for key, rr in kina.items() if key not in reg for r in rr if r['EMAIL'].lower() not in bad | wyk]
+    print(f'Zgłoszone kina: {len(reg)}, odbite/zablokowane/spam: {len(bad)}, wykluczone (NIE): {len(wyk)}')
     print(f'Przypomnienie dostanie {len({(r["MIASTO"], r["KINO"]) for r in cel})} kin ({len(cel)} adresów). Temat: {TEMAT}')
     if TRYB == 'przypomnienie-podglad': sys.exit(0)
     if os.environ.get('POTWIERDZENIE') != 'WYSYŁAM': sys.exit('Wysyłka przypomnienia wymaga wpisania WYSYŁAM w potwierdzeniu')
+    if brevo_events('requests', TAG): sys.exit(f'Przypomnienie z tagiem {TAG} już dziś wyszło, drugi raz nie wysyłam.')
     for i in range(0, len(cel), 100):
         chunk = cel[i:i + 100]
         if not brevo([{'to': [{'email': r['EMAIL']}], 'params': {'LINK': r['LINK'], 'KINO': r['KINO']}} for r in chunk]):
-            print(f'::error::Przypomnienie przerwane po {i} adresach. NIE uruchamiaj ponownie bez sprawdzenia w Brevo (tag przypomnienie-…).'); sys.exit(1)
+            print(f'::error::Przypomnienie przerwane po {i} adresach. NIE uruchamiaj ponownie bez sprawdzenia w Brevo (tag {TAG}).'); sys.exit(1)
         print(f'  wysłano {i + 1}–{i + len(chunk)}'); time.sleep(2)
-    print('Gotowe.'); sys.exit(0)
+    print(f'Gotowe: {len(cel)} maili, tag {TAG}.')
+    with open(os.environ.get('GITHUB_STEP_SUMMARY', os.devnull), 'a', encoding='utf-8') as f:
+        f.write(f'### Przypomnienie {DZIS}\n\nTemat: {TEMAT}\n\nWysłano {len(cel)} maili do {len({(r["MIASTO"], r["KINO"]) for r in cel})} kin, które jeszcze się nie zgłosiły (zgłoszonych: {len(reg)}).\n')
+    sys.exit(0)
 
 if TRYB == 'test':
     if not TEST: sys.exit('Podaj adresy testowe')
