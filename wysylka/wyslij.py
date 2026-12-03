@@ -55,6 +55,8 @@ def zgloszone():
     sys.exit('Nie udało się pobrać listy zgłoszonych kin ze strony, przypomnienie NIE wysłane')
 
 if TRYB in ('przypomnienie', 'przypomnienie-podglad'):
+    # przypomnienie ma własny temat (zatwierdzony 3.12); temat zaproszenia z formularza jest podmieniany
+    if TEMAT == 'Konkurs GRAJ Z M2 FILMS: zgłoście swoje kino': TEMAT = 'Wygraj ekspres do kawy dla swojego kina z M2 Films'
     # tylko kina, które nie otworzyły ani nie kliknęły zaproszenia i jeszcze się nie zgłosiły; bez odbitych adresów
     seen = brevo_events('opened') | brevo_events('clicks')
     bad = brevo_events('hardBounces') | brevo_events('blocked') | brevo_events('spam')
@@ -68,7 +70,6 @@ if TRYB in ('przypomnienie', 'przypomnienie-podglad'):
     print(f'Otworzyło/kliknęło: {len(seen)} adresów, odbite/zablokowane: {len(bad)}, zgłoszone kina: {len(reg)}')
     print(f'Przypomnienie dostanie {len({(r["MIASTO"], r["KINO"]) for r in cel})} kin ({len(cel)} adresów). Temat: {TEMAT}')
     if TRYB == 'przypomnienie-podglad': sys.exit(0)
-    if TEMAT == 'Konkurs GRAJ Z M2 FILMS: zgłoście swoje kino': sys.exit('Przypomnienie musi mieć nowy temat: zmień pole „temat”')
     if os.environ.get('POTWIERDZENIE') != 'WYSYŁAM': sys.exit('Wysyłka przypomnienia wymaga wpisania WYSYŁAM w potwierdzeniu')
     for i in range(0, len(cel), 100):
         chunk = cel[i:i + 100]
