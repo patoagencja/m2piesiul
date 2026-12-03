@@ -975,10 +975,28 @@ function invite_mail_page(string $code): void {
     echo $html; exit;
 }
 function bounced_csv(): void {
-    $c = invite_events(); $rows = array_values(array_filter(invite_report($c['zdarzenia'] ?? []), fn($r) => $r['odbicie'] !== ''));
+    // jeden wiersz na odbity ADRES (nie na kino): twarde odbicie, blokada albo miękkie bez późniejszego doręczenia
+    $c = invite_events(); $ev = $c['zdarzenia'] ?? [];
+    $f = __DIR__ . '/kina-emaile.json';
+    $mails = is_file($f) ? (json_decode((string)file_get_contents($f), true) ?: []) : [];
+    $konta = store_read('konta'); $codes = invite_codes();
     header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="odbite-adresy-' . date('Y-m-d') . '.csv"'); header('Cache-Control: no-store');
-    $f = fopen('php://output', 'w'); fwrite($f, "\xEF\xBB\xBF");
-    fputcsv($f, ['Kino', 'Miasto', 'Grupa', 'Odbity adres (z listy M2)', 'Rodzaj odbicia', 'Indywidualny link kina', 'Zgłoszenie'], ';');
-    foreach ($rows as $r) { fputcsv($f, [$r['kino'], $r['miasto'], $r['grupa'], $r['emaile'], $r['odbicie'], $r['kod'] !== '' ? SITE . '/?kino=' . $r['kod'] : '', $r['stan']], ';'); }
+    $o = fopen('php://output', 'w'); fwrite($o, "\xEF\xBB\xBF");
+    fputcsv($o, ['Kino', 'Miasto', 'Grupa', 'Odbity adres (z listy M2)', 'Rodzaj odbicia', 'Data', 'Inne adresy tego kina', 'Indywidualny link kina', 'Zgłoszenie'], ';');
+    foreach (kina() as $city => $list) {
+        foreach ($list as $row) {
+            $k = cinema_key($city, $row[0]); $em = $mails[$k] ?? [];
+            foreach ($em as $m) {
+                $e = $ev[mb_strtolower($m)] ?? [];
+                $kind = !empty($e['hardBounces']) ? 'twarde (adres nie istnieje)' : (!empty($e['blocked']) ? 'zablokowany' : (!empty($e['softBounces']) && empty($e['delivered']) ? 'miękkie (np. pełna skrzynka, serwer odrzucił)' : ''));
+                if ($kind === '') { continue; }
+                $date = $e['hardBounces'] ?? $e['blocked'] ?? $e['softBounces'] ?? '';
+                $a = $konta[$k] ?? null;
+                $stan = !$a ? 'brak zgłoszenia' : (!empty($a['aktywne']) ? 'potwierdzone' : 'czeka na link');
+                fputcsv($o, [$row[0], $city, $row[1], $m, $kind, $date ? date('d.m.Y H:i', strtotime($date)) : '', implode(', ', array_diff($em, [$m])),
+                    isset($codes[$k]) ? SITE . '/?kino=' . $codes[$k] : '', $stan], ';');
+            }
+        }
+    }
     exit;
 }
