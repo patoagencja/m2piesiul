@@ -17,13 +17,40 @@ const BASE = '/';
 
 function s($v): string { return is_string($v) ? $v : ''; }
 
+// ---------- dostęp do strony: tylko z linku z maila, po zalogowaniu albo z hasłem M2 (prośba M2, 4.12) ----------
+const ACCESS_COOKIE = 'm2_dostep';
+function access_token(): string { return hash_hmac('sha256', 'dostep-kina', PASS_HASH); }
+function grant_access(): void {
+    if (!headers_sent()) { setcookie(ACCESS_COOKIE, access_token(), ['expires' => time() + 400 * 86400, 'path' => '/', 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']); }
+    $_COOKIE[ACCESS_COOKIE] = access_token();
+}
+function has_access(): bool { return hash_equals(access_token(), s($_COOKIE[ACCESS_COOKIE] ?? '')); }
+/** query part for links in mails sent by the site (results), so the link alone opens the page */
+function access_query(): string { return '?dostep=' . substr(access_token(), 0, 32); }
+function invite_code_ok(string $code): bool {
+    if (!preg_match('/^[a-z2-7]{6}$/', $code)) { return false; }
+    $js = (string)@file_get_contents(__DIR__ . '/assets/kina.js');
+    return strpos($js, '"' . $code . '":[') !== false;
+}
+
 $p = ltrim(str_replace('\\', '/', s($_GET['p'] ?? '')), '/');
 $safe = $p === '' || (preg_match('#^[A-Za-z0-9._/-]+$#', $p) && !preg_match('#(^|/)\.#', $p));
 $token = hash_hmac('sha256', 'm2films-konkurs', PASS_HASH);
-$open = !PRZED_STARTEM || hash_equals($token, s($_COOKIE[COOKIE] ?? ''));
+$m2 = hash_equals($token, s($_COOKIE[COOKIE] ?? ''));
+if (!PRZED_STARTEM && !has_access()) {
+    // link z maila: zaproszenie / przypomnienie (?kino=KOD) albo mail z wynikami (?dostep=...)
+    if (invite_code_ok(s($_GET['kino'] ?? '')) || hash_equals(substr(access_token(), 0, 32), s($_GET['dostep'] ?? ''))) { grant_access(); }
+    elseif ($m2) { grant_access(); }
+    elseif (!empty($_COOKIE['piesiul_konto'])) {   // kino zalogowane wcześniej (sesja)
+        require_once __DIR__ . '/_app/api.php';
+        try { if (current_account()) { grant_access(); } } catch (Throwable $e) {}
+    }
+}
+// linki z maili do potwierdzenia i nowego hasła działają zawsze; dostęp przyznają dopiero po poprawnym użyciu
+$open = $m2 || (!PRZED_STARTEM && (has_access() || in_array($p, ['potwierdz', 'nowe-haslo'], true)));
 
 // strona zgłoszeń dla M2 (własne hasło), działa też przed startem
-if ($p === 'panel-m2') { require __DIR__ . '/_app/api.php'; admin_page(); }
+if ($p === 'panel-m2') { require_once __DIR__ . '/_app/api.php'; admin_page(); }
 
 // regulamin i polityka prywatności są jawne także przed startem (link z pierwszego maila do kin)
 if ($p === 'regulamin' || $p === 'polityka-prywatnosci') {
@@ -35,9 +62,9 @@ if ($p === 'regulamin' || $p === 'polityka-prywatnosci') {
 
 if ($open) {
     if (!$safe || strpos($p, '_app/') === 0) { not_found(); }
-    if (strpos($p, 'api/') === 0) { require __DIR__ . '/_app/api.php'; api(substr($p, 4)); }
-    if ($p === 'nowe-haslo') { require __DIR__ . '/_app/api.php'; reset_page(); }
-    if ($p === 'potwierdz') { require __DIR__ . '/_app/api.php'; confirm_page(); }
+    if (strpos($p, 'api/') === 0) { require_once __DIR__ . '/_app/api.php'; api(substr($p, 4)); }
+    if ($p === 'nowe-haslo') { require_once __DIR__ . '/_app/api.php'; reset_page(); }
+    if ($p === 'potwierdz') { require_once __DIR__ . '/_app/api.php'; confirm_page(); }
     if ($p === '' || $p === 'index.html') {
         header('Content-Type: text/html; charset=utf-8');
         header('Cache-Control: no-cache');
@@ -55,13 +82,13 @@ function not_found(): void {
     exit;
 }
 
-// ---------- przed startem: tylko formularz hasła ----------
+// ---------- bez dostępu (przed startem albo bez linku z maila): strona z informacją i hasłem dla M2 ----------
 header('Cache-Control: no-store');
 header('X-Robots-Tag: noindex, nofollow');
 if (strpos($p, 'api/') === 0) {
     http_response_code(401);
     header('Content-Type: application/json; charset=utf-8');
-    echo '{"ok":false,"blad":"Strona jest jeszcze za hasłem. Odśwież stronę i wpisz hasło."}';
+    echo PRZED_STARTEM ? '{"ok":false,"blad":"Strona jest jeszcze za hasłem. Odśwież stronę i wpisz hasło."}' : '{"ok":false,"blad":"Wejdź na stronę przez link z maila od M2 Films."}';
     exit;
 }
 $next = '';
@@ -74,6 +101,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['haslo'])) {
     usleep(300000);
     if (password_verify(s($_POST['haslo']), PASS_HASH)) {
         setcookie(COOKIE, $token, ['expires' => time() + 30 * 86400, 'path' => '/', 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']);
+        if (!PRZED_STARTEM) { grant_access(); }
         header('Location: /' . $next, true, 303);
         exit;
     }
@@ -86,7 +114,7 @@ header('Content-Type: text/html; charset=utf-8');
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>Graj „Piesiula” · wkrótce</title>
+  <title><?= PRZED_STARTEM ? 'Graj „Piesiula” · wkrótce' : 'Konkurs GRAJ Z M2 FILMS · dla kin' ?></title>
   <link rel="icon" type="image/png" href="/assets/favicon.png">
   <style>
     * { box-sizing: border-box; margin: 0; }
@@ -106,9 +134,17 @@ header('Content-Type: text/html; charset=utf-8');
 <body>
   <form method="post" action="/">
     <img src="/assets/img/logo-piesiul.webp" alt="Piesiul">
+<?php if (PRZED_STARTEM): ?>
     <h1>Konkurs GRAJ Z&nbsp;M2 FILMS startuje wkrótce</h1>
     <p>Strona jest w przygotowaniu. Dostęp z hasłem dla zespołu M2 Films.</p>
     <label for="haslo">Hasło</label>
+<?php else: ?>
+    <h1>Konkurs GRAJ Z&nbsp;M2 FILMS dla kin</h1>
+    <p>Strona konkursu jest dostępna dla kin przez indywidualny link z&nbsp;maila od M2 Films. Kliknij link w&nbsp;mailu, a&nbsp;strona otworzy się od razu.</p>
+    <p>Nie masz maila albo linku? Napisz do nas: <a href="mailto:konkurs@m2films-konkurs.pl" style="color:#C2410C;font-weight:700">konkurs@m2films-konkurs.pl</a></p>
+    <p style="font-size:14px"><a href="/regulamin" style="color:#57534E">Regulamin konkursu</a> · <a href="/polityka-prywatnosci" style="color:#57534E">Polityka prywatności</a></p>
+    <label for="haslo" style="margin-top:14px">Hasło dla zespołu M2 Films</label>
+<?php endif; ?>
     <input id="haslo" name="haslo" type="password" autocomplete="current-password" required>
     <input type="hidden" name="next" value="<?= htmlspecialchars($next, ENT_QUOTES) ?>">
     <?php if ($error): ?><p class="err" role="alert"><?= htmlspecialchars($error) ?></p><?php endif; ?>

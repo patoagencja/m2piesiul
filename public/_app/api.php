@@ -190,6 +190,7 @@ function sess_start(bool $create): bool {
 function login_session(array $acc): void {
     sess_start(true); session_regenerate_id(true);
     $_SESSION['konto'] = $acc['klucz']; $_SESSION['v'] = $acc['wersja'] ?? 1;
+    if (function_exists('grant_access')) { grant_access(); }   // zalogowane kino ma dostęp do strony
 }
 function current_account(): ?array {
     if (!sess_start(false)) { return null; }
@@ -487,6 +488,7 @@ function reset_page(): void {
     page_start('Nowe hasło');
     $e = fn($s) => htmlspecialchars($s, ENT_QUOTES);
     if ($ok) {
+        if (function_exists('grant_access')) { grant_access(); }
         echo '<div class="box"><h1>Gotowe</h1><p>Nowe hasło jest ustawione. Zaloguj się: miasto, kino i nowe hasło.</p><a class="b" href="' . $e(app_base()) . '">Przejdź do logowania</a></div>';
     } elseif (!$key) {
         echo '<div class="box"><h1>Link nie działa</h1><p>Link wygasł albo był już użyty. Poproś o nowy w oknie logowania (Nie pamiętam hasła).</p><a class="b" href="' . $e(app_base()) . '">Wróć na stronę</a></div>';
@@ -770,7 +772,7 @@ function fmt_pct(float $v): string { return ($v > 0 ? '+' : ($v < 0 ? '−' : ''
 function results_html(array $v): string {
     return mail_html(array_values(array_filter(['Cześć!', trim($v['EXTRA']) !== '' ? '<span style="white-space:pre-line">' . $v['EXTRA'] . '</span>' : '', 'Są nowe wyniki konkursu <strong>GRAJ Z M2 FILMS</strong> (stan na ' . $v['DATA'] . ').',
         '<span style="display:block;background:#FFF1E8;border-radius:12px;padding:14px 16px"><strong>' . $v['KINO'] . '</strong><br>' . $v['WYNIK'] . '</span>',
-        'Pełny wynik i ranking grupy zobaczysz po zalogowaniu.'])), ['Zobacz wyniki w panelu', site_url()]);
+        'Pełny wynik i ranking grupy zobaczysz po zalogowaniu.'])), ['Zobacz wyniki w panelu', site_url(function_exists('access_query') ? access_query() : '')]);
 }
 /** weekly e-mail to every confirmed cinema (contact address + the address the confirmation went to) */
 function send_results_mail(string $subject, string $extra): array {
