@@ -8,12 +8,14 @@ TEST = [a.strip() for a in os.environ.get('ADRESY_TESTOWE', '').replace(';', ','
 OD, ILE = int(os.environ.get('OD') or 1), int(os.environ.get('ILE') or 10000)
 TEMAT = os.environ.get('TEMAT') or 'Konkurs GRAJ Z M2 FILMS: zgłoście swoje kino'
 NADAWCA = {'name': os.environ.get('NADAWCA_NAZWA') or 'M2 Films', 'email': os.environ.get('NADAWCA') or 'konkurs@m2films-konkurs.pl'}
-html = open('wysylka/zaproszenie.html', encoding='utf-8').read()
+SZABLON = os.environ.get('SZABLON') or 'zaproszenie.html'   # z harmonogramu albo z formularza
+def wczytaj(nazwa): return open('wysylka/szablony/' + os.path.basename(nazwa), encoding='utf-8').read()
+html = wczytaj(SZABLON)
 rows = list(csv.DictReader(open('zaproszenia.csv', encoding='utf-8-sig'), delimiter=';'))
 print(f'Lista: {len(rows)} adresów')
 
 def brevo(versions):
-    body = {'sender': NADAWCA, 'subject': TEMAT, 'htmlContent': html, 'messageVersions': versions}
+    body = {'sender': NADAWCA, 'subject': TEMAT, 'htmlContent': wczytaj(SZABLON), 'messageVersions': versions}
     body['tags'] = [os.environ.get('TAG') or {'test': 'test-zaproszenia'}.get(TRYB, 'zaproszenie-01-12')]
     if os.environ.get('ODPOWIEDZ_NA'): body['replyTo'] = {'email': os.environ['ODPOWIEDZ_NA']}
     req = urllib.request.Request(os.environ.get('BREVO_URL', 'https://api.brevo.com/v3/smtp/email'), data=json.dumps(body).encode(), method='POST',
@@ -57,25 +59,25 @@ def zgloszone():
     sys.exit('Nie udało się pobrać listy zgłoszonych kin ze strony, przypomnienie NIE wysłane')
 
 # harmonogram uzgodniony z M2 (3.12): data -> temat; wysyłka o 10:00 z GitHub Actions (schedule)
-HARMONOGRAM = {
-    '2026-12-10': 'Wygraj ekspres do kawy dla swojego kina z M2 Films',
-    '2026-12-17': 'Grajcie PIESIULA i zawalczcie o ekspres do kawy',
-    '2026-12-22': 'Świąteczny prezent dla Waszego kina? Ekspres od M2 Films',
-    '2027-01-07': 'PIESIUL już jutro w kinach! Zgłoś kino do konkursu',
-    '2027-01-21': 'Ferie z PIESIULEM: jeszcze możesz wygrać ekspres do kawy',
-    '2027-02-04': 'Ranking rusza, dołącz do konkursu GRAJ Z M2 FILMS',
-    '2027-02-18': 'Ostatnia szansa: zgłoszenia do 27 lutego',
+HARMONOGRAM = {   # data: (temat, szablon) — treści od M2 (PDF 9.12); w styczniu i lutym powtórki z grudnia
+    '2026-12-10': ('Wygraj ekspres do kawy dla swojego kina z M2 Films', 'podbicie-1012.html'),
+    '2026-12-17': ('Grajcie PIESIULA i zawalczcie o ekspres do kawy', 'podbicie-1712.html'),
+    '2026-12-22': ('Świąteczny prezent dla Waszego kina? Ekspres od M2 Films', 'podbicie-2212.html'),
+    '2027-01-07': ('PIESIUL już jutro w kinach! Zgłoś kino do konkursu', 'zaproszenie.html'),
+    '2027-01-21': ('Ferie z PIESIULEM: jeszcze możesz wygrać ekspres do kawy', 'podbicie-1012.html'),
+    '2027-02-04': ('Ranking rusza, dołącz do konkursu GRAJ Z M2 FILMS', 'podbicie-1712-luty.html'),
+    '2027-02-18': ('Ostatnia szansa: zgłoszenia do 27 lutego', 'podbicie-2212-luty.html'),
 }
 os.environ['TZ'] = 'Europe/Warsaw'; time.tzset()
 DZIS = os.environ.get('DZIS_TEST') or time.strftime('%Y-%m-%d')   # DZIS_TEST tylko do testów lokalnych
 if TRYB == 'harmonogram':
     if DZIS not in HARMONOGRAM: print(f'{DZIS}: nie ma dziś przypomnienia w harmonogramie.'); sys.exit(0)
-    TRYB, TEMAT = 'przypomnienie', HARMONOGRAM[DZIS]
+    TRYB, (TEMAT, SZABLON) = 'przypomnienie', HARMONOGRAM[DZIS]
     os.environ['POTWIERDZENIE'] = 'WYSYŁAM'
-    print(f'Harmonogram {DZIS}: przypomnienie, temat „{TEMAT}”')
+    print(f'Harmonogram {DZIS}: przypomnienie, temat „{TEMAT}”, szablon {SZABLON}')
 
 if TRYB in ('przypomnienie', 'przypomnienie-podglad'):
-    if TEMAT == 'Konkurs GRAJ Z M2 FILMS: zgłoście swoje kino': TEMAT = HARMONOGRAM.get(DZIS, 'Wygraj ekspres do kawy dla swojego kina z M2 Films')
+    if TEMAT == 'Konkurs GRAJ Z M2 FILMS: zgłoście swoje kino': TEMAT = HARMONOGRAM.get(DZIS, ('Wygraj ekspres do kawy dla swojego kina z M2 Films',))[0]
     TAG = 'przypomnienie-' + DZIS; os.environ['TAG'] = TAG
     # do wszystkich kin z listy M2, które jeszcze się nie zgłosiły; bez odbitych, zablokowanych, spamu i osób, które odpisały NIE
     bad = brevo_events('hardBounces') | brevo_events('blocked') | brevo_events('spam') | brevo_events('unsubscribed')

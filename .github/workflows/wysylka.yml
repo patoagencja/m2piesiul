@@ -25,6 +25,9 @@ on:
       temat:
         description: 'Temat maila'
         default: 'Konkurs GRAJ Z M2 FILMS: zgłoście swoje kino'
+      szablon:
+        description: 'Szablon maila (wysylka/szablony): zaproszenie.html, podbicie-1012.html, podbicie-1712.html, podbicie-2212.html; harmonogram dobiera sam'
+        default: 'zaproszenie.html'
       od:
         description: 'Od którego wiersza listy (1 = od początku)'
         default: '1'
@@ -59,6 +62,7 @@ jobs:
           ADRESY_TESTOWE: ${{ inputs.adresy_testowe }}
           POTWIERDZENIE: ${{ inputs.potwierdzenie }}
           TEMAT: ${{ inputs.temat }}
+          SZABLON: ${{ inputs.szablon }}
           OD: ${{ inputs.od }}
           ILE: ${{ inputs.ile }}
         run: python3 wysylka/wyslij.py
