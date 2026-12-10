@@ -41,7 +41,15 @@ def brevo_events(event, tag=None):
         q = {'event': event, 'limit': 2500, 'offset': off, 'startDate': od, 'endDate': time.strftime('%Y-%m-%d')}
         if tag: q['tags'] = tag
         req = urllib.request.Request(base + '/smtp/statistics/events?' + urllib.parse.urlencode(q), headers={'api-key': KLUCZ, 'Accept': 'application/json'})
-        with urllib.request.urlopen(req, timeout=60) as r: ev = json.load(r).get('events', [])
+        for proba in range(8):   # Brevo ogranicza liczbę zapytań o statystyki: przy 429 czekamy i ponawiamy
+            try:
+                with urllib.request.urlopen(req, timeout=60) as r: ev = json.load(r).get('events', [])
+                break
+            except urllib.error.HTTPError as e:
+                if e.code != 429 or proba == 7: raise
+                czekaj = int(e.headers.get('Retry-After') or 0) or 10 * (proba + 1)
+                print(f'Brevo: za dużo zapytań, czekam {czekaj} s'); time.sleep(czekaj)
+        time.sleep(1.5)
         out |= {e['email'].lower() for e in ev if e.get('email')}
         if len(ev) < 2500: return out
         off += 2500
