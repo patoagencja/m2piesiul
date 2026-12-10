@@ -4,11 +4,15 @@ name: Wysyłka zaproszeń do kin
 # Najpierw tryb „test” na własny adres, potem „wszystkie” z potwierdzeniem WYSYŁAM.
 # Sekrety: BREVO_KLUCZ (klucz API Brevo), EMAILE_KLUCZ (odszyfrowanie listy adresów).
 on:
-  # przypomnienia wg harmonogramu M2 o ~10:00 czasu polskiego (09:07 UTC); daty i tematy są w wysylka/wyslij.py, w inne dni skrypt nic nie robi
+  # przypomnienia wg harmonogramu M2 (daty, tematy i szablony w wysylka/wyslij.py, w inne dni skrypt nic nie robi)
+  # 07:31 UTC = 8:31 w Polsce; GitHub potrafi spóźnić harmonogram o godzinę lub dwie
   schedule:
-    - cron: '7 9 10,17,22 12 *'
-    - cron: '7 9 7,21 1 *'
-    - cron: '7 9 4,18 2 *'
+    - cron: '31 7 10,17,22 12 *'
+    - cron: '31 7 7,21 1 *'
+    - cron: '31 7 4,18 2 *'
+  # wysyłka „teraz” wg dzisiejszego harmonogramu: wypchnięcie do gałęzi wysylka-teraz (agencja), bez czekania na harmonogram GitHuba
+  push:
+    branches: [ wysylka-teraz ]
   workflow_dispatch:
     inputs:
       tryb:
@@ -58,7 +62,7 @@ jobs:
       - name: Wyślij przez Brevo
         env:
           BREVO_KLUCZ: ${{ secrets.BREVO_KLUCZ }}
-          TRYB: ${{ github.event_name == 'schedule' && 'harmonogram' || inputs.tryb }}
+          TRYB: ${{ (github.event_name == 'schedule' || github.event_name == 'push') && 'harmonogram' || inputs.tryb }}
           ADRESY_TESTOWE: ${{ inputs.adresy_testowe }}
           POTWIERDZENIE: ${{ inputs.potwierdzenie }}
           TEMAT: ${{ inputs.temat }}
