@@ -70,6 +70,10 @@ HARMONOGRAM = {   # data: (temat, szablon) — treści od M2 (PDF 9.12); w stycz
 }
 os.environ['TZ'] = 'Europe/Warsaw'; time.tzset()
 DZIS = os.environ.get('DZIS_TEST') or time.strftime('%Y-%m-%d')   # DZIS_TEST tylko do testów lokalnych
+# dni, w które wysyłkę uruchamia agencja o ustalonej godzinie (gałąź wysylka-teraz); automatyczny harmonogram wtedy nic nie robi
+RECZNIE = {'2026-12-10'}   # 10.12: wysyłka o 14:03 na prośbę Daniela
+if TRYB == 'harmonogram' and os.environ.get('GITHUB_EVENT_NAME') == 'schedule' and DZIS in RECZNIE:
+    print(f'{DZIS}: dziś wysyłka startuje ręcznie o ustalonej godzinie, harmonogram pomija.'); sys.exit(0)
 if TRYB == 'harmonogram':
     if DZIS not in HARMONOGRAM: print(f'{DZIS}: nie ma dziś przypomnienia w harmonogramie.'); sys.exit(0)
     TRYB, (TEMAT, SZABLON) = 'przypomnienie', HARMONOGRAM[DZIS]
