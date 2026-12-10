@@ -880,14 +880,23 @@ function brevo_get(string $path, array $q): ?array {
 }
 /** email => [event => first date] for the invitation tag; refreshed once a day (or with „Odśwież teraz”) */
 function invite_events(bool $fresh = false): ?array {
+    static $mem = null;   // jedno pobranie na wejście, nawet gdy funkcję woła kilka sekcji panelu
+    if ($mem !== null) { return $mem; }
+    $mem = invite_events_load($fresh);
+    return $mem;
+}
+function invite_events_load(bool $fresh): ?array {
     $c = store_read('raport-brevo');
     if (!$fresh && $c && ($c['kiedy'] ?? 0) > time() - 86400) { return $c; }
+    if ($fresh && $c && ($c['kiedy'] ?? 0) > time() - 900) { $c['swieze'] = true; return $c; }   // Brevo ogranicza zapytania: najwyżej co 15 min
+    $lock = @fopen(data_dir() . '/raport-brevo.pobieranie', 'c');
+    if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) { if ($c) { $c['trwa'] = true; } return $c ?: null; }   // inne okno już pobiera
     @set_time_limit(600);
     $ev = [];
     foreach (['delivered', 'opened', 'loadedByProxy', 'clicks', 'hardBounces', 'softBounces', 'blocked', 'spam'] as $type) {
         for ($off = 0; $off < 50000; $off += 2500) {
             $r = brevo_get('/smtp/statistics/events', ['tags' => RAPORT_TAG, 'event' => $type, 'limit' => 2500, 'offset' => $off, 'startDate' => '2026-12-01', 'endDate' => date('Y-m-d'), 'sort' => 'asc']);
-            if ($r === null) { if ($c) { $c['nieudane'] = time(); } return $c ?: null; }
+            if ($r === null) { flock($lock, LOCK_UN); if ($c) { $c['nieudane'] = time(); } return $c ?: null; }
             $list = $r['events'] ?? [];
             foreach ($list as $e) {
                 $m = mb_strtolower((string)($e['email'] ?? ''));
@@ -898,6 +907,7 @@ function invite_events(bool $fresh = false): ?array {
     }
     $c = ['kiedy' => time(), 'zdarzenia' => $ev];
     store_tx('raport-brevo', function (&$d) use ($c) { $d = $c; return true; });
+    flock($lock, LOCK_UN);
     return $c;
 }
 /** one row per cinema on M2's list: what happened to the invitation and whether it registered */
@@ -946,7 +956,7 @@ function invite_report_html(string $self, string $csrf): string {
         . '<div class="st"><b>' . $cnt(fn($r) => $r['stan'] !== 'brak zgłoszenia') . '</b><span>zgłosiło się</span></div>'
         . '<div class="st"><b style="color:#C2410C">' . count($hot) . '</b><span>otworzyło, ale się nie zgłosiło</span></div>'
         . '<div class="st"><b>' . count(bounced_rows($c['zdarzenia'] ?? [])) . '</b><span>odbite adresy</span></div></div>';
-    $o .= '<div class="box tools" style="justify-content:space-between"><span class="mut">' . (!empty($c['nieudane']) ? '<b style="color:#B42318">Brevo chwilowo nie odpowiada, spróbuj „Odśwież teraz” za kilka minut.</b> ' : '') . 'Dane z Brevo z ' . date('d.m.Y H:i', (int)$c['kiedy']) . ' (odświeżane raz dziennie). „Otworzyło” liczy tylko pewne otwarcia; Apple Mail otwiera maile automatycznie, takie kina są osobno w pliku.</span>'
+    $o .= '<div class="box tools" style="justify-content:space-between"><span class="mut">' . (!empty($c['nieudane']) ? '<b style="color:#B42318">Nie udało się pobrać nowych danych (Brevo ogranicza liczbę zapytań), pokazuję ostatnie. Spróbuj za 15 minut.</b> ' : (!empty($c['swieze']) ? '<b>Dane są świeże, kolejne odświeżenie możliwe 15 minut po poprzednim.</b> ' : (!empty($c['trwa']) ? '<b>Dane właśnie się pobierają w innym oknie, odśwież stronę za minutę.</b> ' : ''))) . 'Dane z Brevo z ' . date('d.m.Y H:i', (int)$c['kiedy']) . ' (odświeżane raz dziennie). „Otworzyło” liczy tylko pewne otwarcia; Apple Mail otwiera maile automatycznie, takie kina są osobno w pliku.</span>'
         . '<span class="tools"><a class="btn" href="' . $h($self) . '?odswiez=1">Odśwież teraz</a><a class="btn pri" href="' . $h($self) . '?raport=1">Pełny raport do Excela (CSV)</a></span></div>';
     $o .= '<div class="tw"><table><thead><tr><th>Otworzyło, nie zgłosiło się</th><th>Miasto</th><th>Grupa</th><th>Adres z listy M2</th><th>Kliknęło link</th><th>Status</th></tr></thead><tbody>';
     if (!$hot) { $o .= '<tr><td colspan="6" class="mut">Brak takich kin.</td></tr>'; }
