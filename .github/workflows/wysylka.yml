@@ -12,7 +12,7 @@ on:
     - cron: '31 7 4,18 2 *'
   # wysyłka „teraz” wg dzisiejszego harmonogramu: wypchnięcie do gałęzi wysylka-teraz (agencja), bez czekania na harmonogram GitHuba
   push:
-    branches: [ wysylka-teraz ]
+    branches: [ wysylka-teraz, wysylka-podglad ]   # wysylka-podglad: tylko policz, nic nie wysyła
   workflow_dispatch:
     inputs:
       tryb:
@@ -62,7 +62,7 @@ jobs:
       - name: Wyślij przez Brevo
         env:
           BREVO_KLUCZ: ${{ secrets.BREVO_KLUCZ }}
-          TRYB: ${{ (github.event_name == 'schedule' || github.event_name == 'push') && 'harmonogram' || inputs.tryb }}
+          TRYB: ${{ github.ref_name == 'wysylka-podglad' && 'przypomnienie-podglad' || ((github.event_name == 'schedule' || github.event_name == 'push') && 'harmonogram' || inputs.tryb) }}
           ADRESY_TESTOWE: ${{ inputs.adresy_testowe }}
           POTWIERDZENIE: ${{ inputs.potwierdzenie }}
           TEMAT: ${{ inputs.temat }}
