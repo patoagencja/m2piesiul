@@ -867,22 +867,27 @@ function admin_results_html(string $self, string $csrf): string {
 const RAPORT_TAG = 'zaproszenie-01-12';
 function brevo_get(string $path, array $q): ?array {
     if (brevo_key() === '' || !function_exists('curl_init')) { return null; }
-    $ch = curl_init((getenv('PIESIUL_BREVO_API') ?: 'https://api.brevo.com/v3') . $path . '?' . http_build_query($q));
-    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30, CURLOPT_HTTPHEADER => ['api-key: ' . brevo_key(), 'Accept: application/json']]);
-    $r = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
-    if ($code < 200 || $code >= 300) { error_log('piesiul brevo GET ' . $code . ' ' . substr((string)$r, 0, 300)); return null; }
-    return json_decode((string)$r, true) ?: [];
+    for ($try = 0; $try < 5; $try++) {   // Brevo ogranicza liczbę zapytań o statystyki: przy 429 czekamy i ponawiamy
+        $ch = curl_init((getenv('PIESIUL_BREVO_API') ?: 'https://api.brevo.com/v3') . $path . '?' . http_build_query($q));
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30, CURLOPT_HTTPHEADER => ['api-key: ' . brevo_key(), 'Accept: application/json']]);
+        $r = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+        if ($code === 429) { sleep(5 * ($try + 1)); continue; }
+        if ($code < 200 || $code >= 300) { error_log('piesiul brevo GET ' . $code . ' ' . substr((string)$r, 0, 300)); return null; }
+        usleep(1200000);
+        return json_decode((string)$r, true) ?: [];
+    }
+    error_log('piesiul brevo GET 429 po 5 próbach'); return null;
 }
-/** email => [event => first date] for the invitation tag; cached for 10 minutes */
+/** email => [event => first date] for the invitation tag; refreshed once a day (or with „Odśwież teraz”) */
 function invite_events(bool $fresh = false): ?array {
     $c = store_read('raport-brevo');
-    if (!$fresh && $c && ($c['kiedy'] ?? 0) > time() - 600) { return $c; }
-    @set_time_limit(180);
+    if (!$fresh && $c && ($c['kiedy'] ?? 0) > time() - 86400) { return $c; }
+    @set_time_limit(600);
     $ev = [];
     foreach (['delivered', 'opened', 'loadedByProxy', 'clicks', 'hardBounces', 'softBounces', 'blocked', 'spam'] as $type) {
         for ($off = 0; $off < 50000; $off += 2500) {
             $r = brevo_get('/smtp/statistics/events', ['tags' => RAPORT_TAG, 'event' => $type, 'limit' => 2500, 'offset' => $off, 'startDate' => '2026-12-01', 'endDate' => date('Y-m-d'), 'sort' => 'asc']);
-            if ($r === null) { return $c ?: null; }
+            if ($r === null) { if ($c) { $c['nieudane'] = time(); } return $c ?: null; }
             $list = $r['events'] ?? [];
             foreach ($list as $e) {
                 $m = mb_strtolower((string)($e['email'] ?? ''));
@@ -941,7 +946,7 @@ function invite_report_html(string $self, string $csrf): string {
         . '<div class="st"><b>' . $cnt(fn($r) => $r['stan'] !== 'brak zgłoszenia') . '</b><span>zgłosiło się</span></div>'
         . '<div class="st"><b style="color:#C2410C">' . count($hot) . '</b><span>otworzyło, ale się nie zgłosiło</span></div>'
         . '<div class="st"><b>' . count(bounced_rows($c['zdarzenia'] ?? [])) . '</b><span>odbite adresy</span></div></div>';
-    $o .= '<div class="box tools" style="justify-content:space-between"><span class="mut">Dane z Brevo z ' . date('d.m.Y H:i', (int)$c['kiedy']) . ' (odświeżane co 10 min). „Otworzyło” liczy tylko pewne otwarcia; Apple Mail otwiera maile automatycznie, takie kina są osobno w pliku.</span>'
+    $o .= '<div class="box tools" style="justify-content:space-between"><span class="mut">' . (!empty($c['nieudane']) ? '<b style="color:#B42318">Brevo chwilowo nie odpowiada, spróbuj „Odśwież teraz” za kilka minut.</b> ' : '') . 'Dane z Brevo z ' . date('d.m.Y H:i', (int)$c['kiedy']) . ' (odświeżane raz dziennie). „Otworzyło” liczy tylko pewne otwarcia; Apple Mail otwiera maile automatycznie, takie kina są osobno w pliku.</span>'
         . '<span class="tools"><a class="btn" href="' . $h($self) . '?odswiez=1">Odśwież teraz</a><a class="btn pri" href="' . $h($self) . '?raport=1">Pełny raport do Excela (CSV)</a></span></div>';
     $o .= '<div class="tw"><table><thead><tr><th>Otworzyło, nie zgłosiło się</th><th>Miasto</th><th>Grupa</th><th>Adres z listy M2</th><th>Kliknęło link</th><th>Status</th></tr></thead><tbody>';
     if (!$hot) { $o .= '<tr><td colspan="6" class="mut">Brak takich kin.</td></tr>'; }
