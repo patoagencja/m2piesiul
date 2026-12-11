@@ -887,25 +887,31 @@ function invite_events(bool $fresh = false): ?array {
 }
 function invite_events_load(bool $fresh): ?array {
     $c = store_read('raport-brevo');
-    if (!$fresh && $c && ($c['kiedy'] ?? 0) > time() - 86400) { return $c; }
+    if (!$fresh && $c && isset($c['fale']) && ($c['kiedy'] ?? 0) > time() - 86400) { return $c; }   // stare dane bez podziału na wysyłki pobieramy od nowa
     if ($fresh && $c && ($c['kiedy'] ?? 0) > time() - 900) { $c['swieze'] = true; return $c; }   // Brevo ogranicza zapytania: najwyżej co 15 min
     $lock = @fopen(data_dir() . '/raport-brevo.pobieranie', 'c');
     if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) { if ($c) { $c['trwa'] = true; } return $c ?: null; }   // inne okno już pobiera
     @set_time_limit(600);
-    $ev = [];
-    foreach (['delivered', 'opened', 'loadedByProxy', 'clicks', 'hardBounces', 'softBounces', 'blocked', 'spam'] as $type) {
-        for ($off = 0; $off < 50000; $off += 2500) {
-            $r = brevo_get('/smtp/statistics/events', ['tags' => RAPORT_TAG, 'event' => $type, 'limit' => 2500, 'offset' => $off, 'startDate' => '2026-12-01', 'endDate' => date('Y-m-d'), 'sort' => 'asc']);
+    $ev = []; $fale = [];
+    // wszystkie maile konkursu naraz (zaproszenie i przypomnienia), rozdzielane po tagu wysyłki; potwierdzenia ze strony pomijamy
+    $od = max('2026-12-01', date('Y-m-d', time() - 89 * 86400));
+    foreach (['requests', 'delivered', 'opened', 'loadedByProxy', 'clicks', 'hardBounces', 'softBounces', 'blocked', 'spam'] as $type) {
+        for ($off = 0; $off < 100000; $off += 2500) {
+            $r = brevo_get('/smtp/statistics/events', ['event' => $type, 'limit' => 2500, 'offset' => $off, 'startDate' => $od, 'endDate' => date('Y-m-d'), 'sort' => 'asc']);
             if ($r === null) { flock($lock, LOCK_UN); if ($c) { $c['nieudane'] = time(); } return $c ?: null; }
             $list = $r['events'] ?? [];
             foreach ($list as $e) {
                 $m = mb_strtolower((string)($e['email'] ?? ''));
-                if ($m !== '' && !isset($ev[$m][$type])) { $ev[$m][$type] = (string)($e['date'] ?? ''); }
+                $tag = (string)($e['tag'] ?? (is_array($e['tags'] ?? null) ? ($e['tags'][0] ?? '') : ''));
+                if ($m === '' || !preg_match('/^(zaproszenie|przypomnienie)-/', $tag)) { continue; }
+                $fale[$tag][$type][$m] = true;
+                if ($type !== 'requests' && !isset($ev[$m][$type])) { $ev[$m][$type] = (string)($e['date'] ?? ''); }
             }
             if (count($list) < 2500) { break; }
         }
     }
-    $c = ['kiedy' => time(), 'zdarzenia' => $ev];
+    uksort($fale, fn($a, $b) => strcmp($a === 'zaproszenie-01-12' ? '0' : $a, $b === 'zaproszenie-01-12' ? '0' : $b));   // zaproszenie, potem przypomnienia po dacie
+    $c = ['kiedy' => time(), 'zdarzenia' => $ev, 'fale' => array_map(fn($t) => array_map('count', $t), $fale)];
     store_tx('raport-brevo', function (&$d) use ($c) { $d = $c; return true; });
     flock($lock, LOCK_UN);
     return $c;
@@ -939,7 +945,7 @@ function invite_report_csv(): void {
 }
 function invite_report_html(string $self, string $csrf): string {
     $h = 'htmlspecialchars';
-    $o = '<h2 style="margin:28px 0 6px">Raport zaproszeń z 1.12</h2>';
+    $o = '<h2 style="margin:28px 0 6px">Raport wysyłek: zaproszenie i przypomnienia</h2>';
     if (brevo_key() === '') { return $o . '<div class="box mut">Brevo nie jest podpięte, raport niedostępny.</div>'; }
     $c = invite_events(isset($_GET['odswiez']));
     if (!$c) { return $o . '<div class="box err">Nie udało się pobrać danych z Brevo. Spróbuj za chwilę.</div>'; }
@@ -958,6 +964,15 @@ function invite_report_html(string $self, string $csrf): string {
         . '<div class="st"><b>' . count(bounced_rows($c['zdarzenia'] ?? [])) . '</b><span>odbite adresy</span></div></div>';
     $o .= '<div class="box tools" style="justify-content:space-between"><span class="mut">' . (!empty($c['nieudane']) ? '<b style="color:#B42318">Nie udało się pobrać nowych danych (Brevo ogranicza liczbę zapytań), pokazuję ostatnie. Spróbuj za 15 minut.</b> ' : (!empty($c['swieze']) ? '<b>Dane są świeże, kolejne odświeżenie możliwe 15 minut po poprzednim.</b> ' : (!empty($c['trwa']) ? '<b>Dane właśnie się pobierają w innym oknie, odśwież stronę za minutę.</b> ' : ''))) . 'Dane z Brevo z ' . date('d.m.Y H:i', (int)$c['kiedy']) . ' (odświeżane raz dziennie). „Otworzyło” liczy tylko pewne otwarcia; Apple Mail otwiera maile automatycznie, takie kina są osobno w pliku.</span>'
         . '<span class="tools"><a class="btn" href="' . $h($self) . '?odswiez=1">Odśwież teraz</a><a class="btn pri" href="' . $h($self) . '?raport=1">Pełny raport do Excela (CSV)</a></span></div>';
+    $fl = $c['fale'] ?? [];
+    if ($fl) {
+        $name = fn($t) => $t === 'zaproszenie-01-12' ? 'Zaproszenie 1.12' : 'Przypomnienie ' . date('j.m', strtotime(substr($t, 14)));
+        $o .= '<div class="tw" style="margin:12px 0 16px"><table style="min-width:640px"><thead><tr><th>Wysyłka</th><th>Wysłane</th><th>Doręczone</th><th>Otwarte</th><th>Kliknięte</th><th>Odbite</th></tr></thead><tbody>';
+        foreach ($fl as $t => $n) {
+            $o .= '<tr><td><b>' . $h($name($t)) . '</b></td><td>' . (int)($n['requests'] ?? 0) . '</td><td>' . (int)($n['delivered'] ?? 0) . '</td><td>' . (int)($n['opened'] ?? 0) . '</td><td>' . (int)($n['clicks'] ?? 0) . '</td><td>' . ((int)($n['hardBounces'] ?? 0) + (int)($n['softBounces'] ?? 0)) . '</td></tr>';
+        }
+        $o .= '</tbody></table></div><p class="mut" style="margin:-6px 0 14px;font-size:13px">Liczby to unikalne adresy w danej wysyłce. Kafelki niżej łączą wszystkie wysyłki: „otworzyło” znaczy, że kino otworzyło którykolwiek mail.</p>';
+    }
     $o .= '<div class="tw"><table><thead><tr><th>Otworzyło, nie zgłosiło się</th><th>Miasto</th><th>Grupa</th><th>Adres z listy M2</th><th>Kliknęło link</th><th>Status</th></tr></thead><tbody>';
     if (!$hot) { $o .= '<tr><td colspan="6" class="mut">Brak takich kin.</td></tr>'; }
     foreach ($hot as $r) {
