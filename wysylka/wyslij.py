@@ -67,14 +67,13 @@ def zgloszone():
     sys.exit('Nie udało się pobrać listy zgłoszonych kin ze strony, przypomnienie NIE wysłane')
 
 # harmonogram uzgodniony z M2 (3.12): data -> temat; wysyłka o 10:00 z GitHub Actions (schedule)
-HARMONOGRAM = {   # data: (temat, szablon) — treści od M2 (PDF 9.12); w styczniu i lutym powtórki z grudnia
+HARMONOGRAM = {   # data: (temat, szablon) — harmonogram M2 z 11.12 (17.12 odwołane, treści przesunięte)
     '2026-12-10': ('Wygraj ekspres do kawy dla swojego kina z M2 Films', 'podbicie-1012.html'),
-    '2026-12-17': ('Grajcie PIESIULA i zawalczcie o ekspres do kawy', 'podbicie-1712.html'),
-    '2026-12-22': ('Świąteczny prezent dla Waszego kina? Ekspres od M2 Films', 'podbicie-2212.html'),
-    '2027-01-07': ('PIESIUL już jutro w kinach! Zgłoś kino do konkursu', 'zaproszenie.html'),
-    '2027-01-21': ('Ferie z PIESIULEM: jeszcze możesz wygrać ekspres do kawy', 'podbicie-1012.html'),
-    '2027-02-04': ('Ranking rusza, dołącz do konkursu GRAJ Z M2 FILMS', 'podbicie-1712-luty.html'),
-    '2027-02-18': ('Ostatnia szansa: zgłoszenia do 27 lutego', 'podbicie-2212-luty.html'),
+    '2026-12-22': ('Świąteczny prezent dla Waszego kina? Ekspres od M2 Films', 'podbicie-1712.html'),
+    '2027-01-07': ('PIESIUL już jutro w kinach! Zgłoś kino do konkursu', 'podbicie-2212.html'),
+    '2027-01-21': ('Ferie z PIESIULEM: jeszcze możesz wygrać ekspres do kawy', 'zaproszenie.html'),
+    '2027-02-04': ('Ranking rusza, dołącz do konkursu GRAJ Z M2 FILMS', 'podbicie-1012.html'),
+    '2027-02-18': ('Ostatnia szansa: zgłoszenia do 27 lutego', 'podbicie-1712-luty.html'),
 }
 os.environ['TZ'] = 'Europe/Warsaw'; time.tzset()
 DZIS = os.environ.get('DZIS_TEST') or time.strftime('%Y-%m-%d')   # DZIS_TEST tylko do testów lokalnych
