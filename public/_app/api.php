@@ -600,6 +600,7 @@ function admin_page(): void {
         if (isset($_GET['raport'])) { invite_report_csv(); }
         if (isset($_GET['mail'])) { invite_mail_page(s($_GET['mail'])); }
         if (isset($_GET['odbite'])) { bounced_csv(); }
+        if (isset($_GET['linki'])) { links_csv(); }
         if (isset($_GET['szablon'])) {
             header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="wyniki-szablon.csv"');
             $f = fopen('php://output', 'w'); fwrite($f, "\xEF\xBB\xBF"); fputcsv($f, ['Miasto', 'Kino', 'Grupa', 'Widzowie', 'Seanse'], ';');
@@ -633,7 +634,7 @@ function admin_page(): void {
            . '<div class="st"><b>' . $cnt['czeka'] . '</b><span>czeka na kliknięcie linku</span></div>';
         foreach ($grp as $g => $n) { echo '<div class="st"><b>' . $n . '</b><span>grupa ' . $g . ' (na liście ' . $inGroup[$g] . ')</span></div>'; }
         echo '<div class="st"><b>' . $out . '</b><span>spoza listy' . ($todo ? ', <strong style="color:#9A3A06">' . $todo . ' do sprawdzenia</strong>' : '') . '</span></div></div>';
-        echo invite_report_html($self, $csrf) . admin_results_html($self, $csrf) . '<h2 style="margin:28px 0 6px">Zgłoszone kina</h2>';
+        echo invite_report_html($self, $csrf) . links_html($self) . admin_results_html($self, $csrf) . '<h2 style="margin:28px 0 6px">Zgłoszone kina</h2>';
         echo '<div class="box tools"><input id="q" type="search" placeholder="Szukaj kina, miasta, e-maila" aria-label="Szukaj" style="flex:1;min-width:200px">'
            . '<select id="fs" aria-label="Stan"><option value="">Wszystkie</option><option value="potwierdzone">Potwierdzone</option><option value="czeka">Czeka na link</option><option value="wygasło">Wygasło</option><option value="spoza">Spoza listy</option><option value="dosprawdzenia">Do sprawdzenia</option><option value="odbity">Link na odbity adres</option></select>'
            . '<a class="btn pri" href="' . $h($self) . '?csv=1">Pobierz do Excela (CSV)</a></div>';
@@ -1048,4 +1049,47 @@ function bounced_csv(): void {
     fputcsv($o, ['Kino', 'Miasto', 'Grupa', 'Odbity adres (z listy M2)', 'Rodzaj odbicia', 'Data', 'Inne adresy tego kina', 'Indywidualny link kina', 'Zgłoszenie'], ';');
     foreach ($rows as $r) { fputcsv($o, [$r['kino'], $r['miasto'], $r['grupa'], $r['email'], $r['rodzaj'], $r['data'], $r['inne'], $r['kod'] !== '' ? SITE . '/?kino=' . $r['kod'] : '', $r['stan']], ';'); }
     exit;
+}
+
+// ---------- indywidualne linki wszystkich kin z listy M2 (dla M2: do ręcznej korespondencji) ----------
+function links_rows(): array {
+    $f = __DIR__ . '/kina-emaile.json';
+    $mails = is_file($f) ? (json_decode((string)file_get_contents($f), true) ?: []) : [];
+    $konta = store_read('konta'); $codes = invite_codes(); $out = [];
+    foreach (kina() as $city => $list) {
+        foreach ($list as $row) {
+            $k = cinema_key($city, $row[0]); $a = $konta[$k] ?? null;
+            $out[] = ['kino' => $row[0], 'miasto' => $city, 'grupa' => $row[1], 'emaile' => implode(', ', $mails[$k] ?? []),
+                      'link' => isset($codes[$k]) ? SITE . '/?kino=' . $codes[$k] : '', 'kod' => $codes[$k] ?? '',
+                      'stan' => !$a ? 'brak zgłoszenia' : (!empty($a['aktywne']) ? 'potwierdzone' : 'czeka na link')];
+        }
+    }
+    return $out;
+}
+function links_csv(): void {
+    header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="linki-do-kin-' . date('Y-m-d') . '.csv"'); header('Cache-Control: no-store');
+    $o = fopen('php://output', 'w'); fwrite($o, "\xEF\xBB\xBF");
+    fputcsv($o, ['Kino', 'Miasto', 'Grupa', 'Adresy z listy M2', 'Indywidualny link', 'Zgłoszenie'], ';');
+    foreach (links_rows() as $r) { fputcsv($o, [$r['kino'], $r['miasto'], $r['grupa'], $r['emaile'], $r['link'], $r['stan']], ';'); }
+    exit;
+}
+function links_html(string $self): string {
+    $h = 'htmlspecialchars'; $rows = links_rows();
+    $o = '<h2 style="margin:28px 0 6px">Linki do kin</h2><details class="box"><summary style="cursor:pointer;font-weight:700">Indywidualne linki wszystkich ' . count($rows) . ' kin z listy M2 (rozwiń)</summary>'
+       . '<p class="mut" style="margin:8px 0 10px">Link otwiera stronę konkursu z wybranym kinem w formularzu zgłoszenia. Możecie go wysłać kinu z własnej skrzynki. „Podgląd maila” i „.eml” dają gotowe zaproszenie z tym linkiem.</p>'
+       . '<div class="tools" style="margin-bottom:10px"><input id="lq" type="search" placeholder="Szukaj kina, miasta, adresu" aria-label="Szukaj kina" style="flex:1;min-width:220px">'
+       . '<select id="ls" aria-label="Zgłoszenie"><option value="">Wszystkie</option><option value="brak zgłoszenia">Bez zgłoszenia</option><option value="czeka na link">Czeka na link</option><option value="potwierdzone">Potwierdzone</option></select>'
+       . '<a class="btn pri" href="' . $h($self) . '?linki=1">Pobierz wszystkie linki do Excela (CSV)</a></div>'
+       . '<div class="tw" style="max-height:520px;overflow:auto"><table><thead><tr><th>Kino</th><th>Grupa</th><th>Adresy z listy M2</th><th>Indywidualny link</th><th>Zgłoszenie</th><th>Mail</th></tr></thead><tbody id="lt">';
+    foreach ($rows as $r) {
+        $o .= '<tr data-s="' . $h($r['stan']) . '" data-q="' . $h(mb_strtolower($r['kino'] . ' ' . $r['miasto'] . ' ' . $r['emaile'])) . '"><td><b>' . $h($r['kino']) . '</b><br><span class="mut">' . $h($r['miasto']) . '</span></td><td>' . $h($r['grupa']) . '</td>'
+            . '<td style="font-size:13px">' . $h($r['emaile']) . '</td>'
+            . '<td><code style="font-size:12px">' . $h($r['link']) . '</code><br><button type="button" data-copy="' . $h($r['link']) . '">Kopiuj link</button></td>'
+            . '<td>' . ($r['stan'] === 'potwierdzone' ? '<span class="tag ok">potwierdzone</span>' : ($r['stan'] === 'czeka na link' ? '<span class="tag wait">czeka na link</span>' : '<span class="mut">brak</span>')) . '</td>'
+            . '<td style="white-space:nowrap">' . ($r['kod'] !== '' ? '<a class="btn" href="' . $h($self) . '?mail=' . $h($r['kod']) . '" target="_blank" rel="noopener">Podgląd maila</a> <a class="btn" href="' . $h($self) . '?mail=' . $h($r['kod']) . '&amp;eml=1">.eml</a>' : '') . '</td></tr>';
+    }
+    $o .= '</tbody></table></div></details>'
+        . '<script>(function(){var q=document.getElementById("lq"),s=document.getElementById("ls"),rows=[].slice.call(document.querySelectorAll("#lt tr"));function go(){var t=q.value.trim().toLowerCase(),f=s.value;rows.forEach(function(r){r.hidden=!((!t||r.dataset.q.indexOf(t)>-1)&&(!f||r.dataset.s===f));});}q.addEventListener("input",go);s.addEventListener("change",go);'
+        . 'document.getElementById("lt").addEventListener("click",function(e){var b=e.target.closest("[data-copy]");if(!b)return;navigator.clipboard.writeText(b.dataset.copy).then(function(){b.textContent="Skopiowano";setTimeout(function(){b.textContent="Kopiuj link";},1500);});});})();</script>';
+    return $o;
 }
