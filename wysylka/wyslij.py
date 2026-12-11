@@ -102,7 +102,13 @@ if TRYB in ('przypomnienie', 'przypomnienie-podglad'):
     cel = [r for key, rr in kina.items() if key not in reg for r in rr if r['EMAIL'].lower() not in bad | wyk]
     print(f'Zgłoszone kina: {len(reg)}, odbite/zablokowane/spam: {len(bad)}, wykluczone (NIE): {len(wyk)}')
     print(f'Przypomnienie dostanie {len({(r["MIASTO"], r["KINO"]) for r in cel})} kin ({len(cel)} adresów). Temat: {TEMAT}')
-    if TRYB == 'przypomnienie-podglad': sys.exit(0)
+    if TRYB == 'przypomnienie-podglad':
+        # statystyki wysyłek (same liczby, bez adresów: logi repo są publiczne)
+        for tag in ['zaproszenie-01-12'] + ['przypomnienie-' + d for d in sorted(HARMONOGRAM) if d <= DZIS]:
+            st = {e: len(brevo_events(e, tag)) for e in ('requests', 'delivered', 'opened', 'clicks', 'hardBounces', 'softBounces')}
+            if st['requests'] or st['delivered']:
+                print(f"Statystyki {tag}: wysłane {st['requests']}, doręczone {st['delivered']}, otwarte {st['opened']}, kliknięte {st['clicks']}, odbicia twarde {st['hardBounces']}, miękkie {st['softBounces']} (unikalne adresy)")
+        sys.exit(0)
     if os.environ.get('POTWIERDZENIE') != 'WYSYŁAM': sys.exit('Wysyłka przypomnienia wymaga wpisania WYSYŁAM w potwierdzeniu')
     if brevo_events('requests', TAG): sys.exit(f'Przypomnienie z tagiem {TAG} już dziś wyszło, drugi raz nie wysyłam.')
     for i in range(0, len(cel), 100):
