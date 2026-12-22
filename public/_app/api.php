@@ -888,7 +888,9 @@ function invite_events(bool $fresh = false): ?array {
 }
 function invite_events_load(bool $fresh): ?array {
     $c = store_read('raport-brevo');
-    if (!$fresh && $c && isset($c['fale']) && ($c['kiedy'] ?? 0) > time() - 86400) { return $c; }   // stare dane bez podziału na wysyłki pobieramy od nowa
+    // raz dziennie: dane pobrane po ostatniej 10:00 (po porannej wysyłce przypomnień) są aktualne, starsze pobieramy od nowa
+    $prog = strtotime('today 10:00'); if (time() < $prog) { $prog -= 86400; }
+    if (!$fresh && $c && isset($c['fale']) && ($c['kiedy'] ?? 0) >= $prog) { return $c; }
     if ($fresh && $c && ($c['kiedy'] ?? 0) > time() - 900) { $c['swieze'] = true; return $c; }   // Brevo ogranicza zapytania: najwyżej co 15 min
     $lock = @fopen(data_dir() . '/raport-brevo.pobieranie', 'c');
     if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) { if ($c) { $c['trwa'] = true; } return $c ?: null; }   // inne okno już pobiera
@@ -963,7 +965,7 @@ function invite_report_html(string $self, string $csrf): string {
         . '<div class="st"><b>' . $cnt(fn($r) => $r['stan'] !== 'brak zgłoszenia') . '</b><span>zgłosiło się</span></div>'
         . '<div class="st"><b style="color:#C2410C">' . count($hot) . '</b><span>otworzyło, ale się nie zgłosiło</span></div>'
         . '<div class="st"><b>' . count(bounced_rows($c['zdarzenia'] ?? [])) . '</b><span>odbite adresy</span></div></div>';
-    $o .= '<div class="box tools" style="justify-content:space-between"><span class="mut">' . (!empty($c['nieudane']) ? '<b style="color:#B42318">Nie udało się pobrać nowych danych (Brevo ogranicza liczbę zapytań), pokazuję ostatnie. Spróbuj za 15 minut.</b> ' : (!empty($c['swieze']) ? '<b>Dane są świeże, kolejne odświeżenie możliwe 15 minut po poprzednim.</b> ' : (!empty($c['trwa']) ? '<b>Dane właśnie się pobierają w innym oknie, odśwież stronę za minutę.</b> ' : ''))) . 'Dane z Brevo z ' . date('d.m.Y H:i', (int)$c['kiedy']) . ' (odświeżane raz dziennie). „Otworzyło” liczy tylko pewne otwarcia; Apple Mail otwiera maile automatycznie, takie kina są osobno w pliku.</span>'
+    $o .= '<div class="box tools" style="justify-content:space-between"><span class="mut">' . (!empty($c['nieudane']) ? '<b style="color:#B42318">Nie udało się pobrać nowych danych (Brevo ogranicza liczbę zapytań), pokazuję ostatnie. Spróbuj za 15 minut.</b> ' : (!empty($c['swieze']) ? '<b>Dane są świeże, kolejne odświeżenie możliwe 15 minut po poprzednim.</b> ' : (!empty($c['trwa']) ? '<b>Dane właśnie się pobierają w innym oknie, odśwież stronę za minutę.</b> ' : ''))) . 'Dane z Brevo z ' . date('d.m.Y H:i', (int)$c['kiedy']) . ' (odświeżane codziennie po 10:00). „Otworzyło” liczy tylko pewne otwarcia; Apple Mail otwiera maile automatycznie, takie kina są osobno w pliku.</span>'
         . '<span class="tools"><a class="btn" href="' . $h($self) . '?odswiez=1">Odśwież teraz</a><a class="btn pri" href="' . $h($self) . '?raport=1">Pełny raport do Excela (CSV)</a></span></div>';
     $fl = $c['fale'] ?? [];
     if ($fl) {
